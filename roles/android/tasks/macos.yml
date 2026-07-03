@@ -32,36 +32,56 @@
     mode: "0755"
   tags: macos
 
+- name: Check if Android CLI binary already exists in PATH
+  ansible.builtin.command: which android
+  register: android_cli_which
+  changed_when: false
+  failed_when: false
+  tags: macos
+
 - name: Download Android CLI binary
-  ansible.builtin.get_url:
-    url: "{{ android_cli_url }}"
-    dest: "{{ ansible_user_dir }}/.local/bin/android"
-    mode: "0755"
+  ansible.builtin.command:
+    cmd: curl -fsSL -o "{{ ansible_user_dir }}/.local/bin/android" "{{ android_cli_url }}"
+    creates: "{{ ansible_user_dir }}/.local/bin/android"
+  when: android_cli_which.rc != 0
+  tags: macos
+
+- name: Set Android CLI binary path
+  ansible.builtin.set_fact:
+    android_cli_bin: "{{ android_cli_which.stdout | trim if android_cli_which.rc == 0 else ansible_user_dir + '/.local/bin/android' }}"
   tags: macos
 
 - name: Initialize Android CLI environment
-  ansible.builtin.command: "{{ ansible_user_dir }}/.local/bin/android init"
+  ansible.builtin.command: "{{ android_cli_bin }} init"
   register: android_cli_init
   changed_when: "'Initialized' in android_cli_init.stdout"
   tags: macos
 
 - name: Check currently installed Android SDK components
-  ansible.builtin.command: "{{ ansible_user_dir }}/.local/bin/android sdk list"
+  ansible.builtin.command: "{{ android_cli_bin }} sdk list"
   register: sdk_list_output
   changed_when: false
   failed_when: false
   tags: macos
 
 - name: Install missing Android SDK components
-  ansible.builtin.command: '{{ ansible_user_dir }}/.local/bin/android sdk install "{{ item.sdk_package }}"'
+  ansible.builtin.command: '{{ android_cli_bin }} sdk install "{{ item.sdk_package }}"'
   when:
     - sdk_list_output.stdout is defined
     - item.sdk_package not in sdk_list_output.stdout
   loop:
+    - sdk_package: "cmdline-tools;latest"
     - sdk_package: "platform-tools"
-    - sdk_package: "platforms/android-36"
-    - sdk_package: "build-tools/36.1.0"
-    - sdk_package: "system-images/android-36.1/google_apis_ps16k/arm64-v8a"
+    - sdk_package: "platforms/android-37"
+    - sdk_package: "build-tools/37.0.0"
+    - sdk_package: "system-images/android-37.0/google_apis_ps16k/arm64-v8a"
+  tags: macos
+
+- name: Accept Android SDK licenses (Idempotent)
+  ansible.builtin.shell: |
+    yes | {{ android_sdk_root }}/cmdline-tools/latest/bin/sdkmanager --licenses
+  args:
+    creates: "{{ android_sdk_root }}/licenses/android-sdk-license"
   tags: macos
 
 - name: Ensure shell configuration files exist
@@ -79,8 +99,9 @@
   ansible.builtin.blockinfile:
     path: "{{ home_path }}/{{ item }}"
     block: |
-      export ANDROID_SDK_ROOT="{{ android_sdk_root }}"
-      export PATH="$HOME/.local/bin:$ANDROID_SDK_ROOT/platform-tools:$PATH"
+      export ANDROID_HOME="{{ android_sdk_root }}"
+      export PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin
+      export PATH=$PATH:$ANDROID_HOME/platform-tools
     insertbefore: "^{{ custom_config_end_delimiter }}"
     state: present
     marker: "# --- {mark} Android SDK ---"
