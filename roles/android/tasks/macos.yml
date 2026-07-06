@@ -72,6 +72,7 @@
   loop:
     - sdk_package: "cmdline-tools;latest"
     - sdk_package: "platform-tools"
+    - sdk_package: "emulator"
     - sdk_package: "platforms/android-37"
     - sdk_package: "build-tools/37.0.0"
     - sdk_package: "system-images/android-37.0/google_apis_ps16k/arm64-v8a"
@@ -102,6 +103,7 @@
       export ANDROID_HOME="{{ android_sdk_root }}"
       export PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin
       export PATH=$PATH:$ANDROID_HOME/platform-tools
+      export PATH=$PATH:$ANDROID_HOME/emulator
     insertbefore: "^{{ custom_config_end_delimiter }}"
     state: present
     marker: "# --- {mark} Android SDK ---"
