@@ -108,8 +108,8 @@
   when: ansible_os_family == "Darwin"
   tags: macos
 
-- name: Ensure JetBrains Mono Nerd Font Mono is installed
-  ansible.builtin.command: brew install --cask font-jetbrains-mono-nerd-font
+- name: Ensure Goorm Sans Code is installed
+  ansible.builtin.command: brew install --cask font-goorm-sans-code
   register: brew_cask_install
   changed_when: >
     'Installing' in brew_cask_install.stdout or

@@ -70,11 +70,9 @@
   tags: unix
 
 - name: Download and install plugins if not installed
-  ansible.builtin.get_url:
-    url: "{{ android_plugins[item.item.key] }}"
-    dest: "/tmp/{{ item.item.key }}.zip"
-    mode: "0644"
-    force: no
+  ansible.builtin.command:
+    cmd: curl -fsSL -o "/tmp/{{ item.item.key }}.zip" "{{ android_plugins[item.item.key] }}"
+    creates: "/tmp/{{ item.item.key }}.zip"
   when: not item.stat.exists
   loop: "{{ plugin_stat.results }}"
   loop_control:

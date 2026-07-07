@@ -49,6 +49,7 @@ packages_mac_gui_packages:
   - codex
   - claude-code
   - font-jetbrains-mono-nerd-font
+  - font-goorm-sans-code
   - swiftformat-for-xcode
   - rustdesk
   - claude

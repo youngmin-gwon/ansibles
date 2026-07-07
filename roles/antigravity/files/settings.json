@@ -83,8 +83,9 @@
   "editor.insertSpaces": true,
   "editor.bracketPairColorization.enabled": true,
   "editor.stickyScroll.enabled": true,
-  "editor.fontFamily": "JetBrainsMono Nerd Font Mono, 'Courier New', monospace",
-  "editor.inlayHints.fontFamily": "JetBrainsMono Nerd Font Mono",
+  "editor.fontFamily": "goorm Sans Code, 'Courier New', monospace",
+  "terminal.integrated.fontFamily": "JetBrainsMono Nerd Font Mono",
+  "editor.inlayHints.fontFamily": "goorm Sans Code",
   "editor.fontLigatures": true,
   "editor.semanticTokenColorCustomizations": {
     "enabled": true,
@@ -96,7 +97,7 @@
       }
     }
   },
-  "debug.console.fontFamily": "JetbrainsMono Nerd Font Mono",
+  "debug.console.fontFamily": "JetBrains Nerd Font Mono",
   "files.associations": {
     "*.dart": "dart"
   },
@@ -104,8 +105,8 @@
   "dart.previewFlutterUiGuidesCustomTracking": true,
   "dart.testInvocationMode": "name",
   "dart.showInspectorNotificationsForWidgetErrors": false,
-  "dart.debugExternalPackageLibraries": true,
-  "dart.debugSdkLibraries": true,
+  "dart.debugExternalPackageLibraries": false,
+  "dart.debugSdkLibraries": false,
   "dart.checkForSdkUpdates": false,
   "dart.renameFilesWithClasses": "always",
   "dart.experimentalRefactors": true,
@@ -117,17 +118,9 @@
   "editor.accessibilitySupport": "off",
   "javascript.preferences.quoteStyle": "single",
   "typescript.preferences.quoteStyle": "single",
-  "liveServer.settings.donotShowInfoMsg": true,
-  "liveServer.settings.CustomBrowser": "firefox",
   "git.openRepositoryInParentFolders": "never",
   "markdown.preview.scrollPreviewWithEditor": false,
   "workbench.sideBar.location": "right",
-  "[glsl]": {
-    "editor.defaultFormatter": "raczzalan.webgl-glsl-editor"
-  },
-  "settingsSync.ignoredSettings": [
-    "-window.zoomLevel"
-  ],
   "window.zoomLevel": 1,
   "workbench.colorTheme": "GitHub Dark",
   "cSpell.userWords": [
@@ -207,7 +200,6 @@
     "youngmingwon"
   ],
   "[markdown]": {
-    "editor.defaultFormatter": "yzhang.markdown-all-in-one",
     "editor.formatOnSave": true,
     "editor.formatOnPaste": true
   },
@@ -221,7 +213,6 @@
     "[x]",
     "REF"
   ],
-  "workbench.iconTheme": "material-icon-theme",
   "material-icon-theme.folders.associations": {
     "domain": "container",
     "presentation": "mobile",
@@ -272,15 +263,12 @@
       "other": true,
       "comments": false,
       "strings": true
-    },
-    "editor.defaultFormatter": "redhat.vscode-yaml"
+    }
   },
-  "[github-actions-workflow]": {
-    "editor.defaultFormatter": "redhat.vscode-yaml"
-  },
+  "[github-actions-workflow]": {},
   "dart.devToolsLocation": {
     "default": "beside",
     "inspector": "sidebar"
   },
-  "claudeCode.preferredLocation": "sidebar",
+  "python.languageServer": "Default"
 }
