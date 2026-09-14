@@ -59,7 +59,6 @@
 
 - name: Install required packages
   ansible.builtin.apt:
-    name: "{{ item }}"
-    pkg: "{{ packages_common_packages + packages_debian_gui_packages }}"
+    name: "{{ packages_common_packages + packages_debian_gui_packages }}"
     state: present
   when: apt_installed.stat.exists
