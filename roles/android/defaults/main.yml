@@ -8,3 +8,14 @@ android_plugins:
   Atom Material Icons: "https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1041198"
   pojo2json: "https://plugins.jetbrains.com/plugin/download?rel=true&updateId=703536"
   keymap-xcode: "https://plugins.jetbrains.com/plugin/download?rel=true&updateId=989214"
+
+# id 는 `android sdk list` 가 찍는 표기와 정확히 같아야 한다. 그 목록은 '/' 로 구분한다.
+# sdkmanager 시절의 ';' 표기도 sdk install 은 받아주지만, 목록과 대조가 안 돼서 이미
+# 설치된 패키지를 매 실행 다시 받게 된다.
+android_sdk_packages:
+  - cmdline-tools/latest
+  - platform-tools
+  - emulator
+  - platforms/android-37.0
+  - build-tools/37.0.0
+  - system-images/android-37.1/google_apis_playstore_ps16k/arm64-v8a

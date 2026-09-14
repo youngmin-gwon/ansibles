@@ -66,25 +66,35 @@
 
 - name: Check currently installed Android SDK components
   ansible.builtin.command: "{{ android_cli_bin }} sdk list"
-  register: sdk_list_output
+  register: android_sdk_list
   changed_when: false
   failed_when: false
   tags: macos
 
+# `android sdk list` 는 "Installed packages:" 한 섹션만 찍고, 들여쓰인 각 줄의 첫 토큰이
+# 패키지 id 다. 예전에는 stdout 전체를 상대로 부분문자열을 찾았고, 그래서 둘이 어긋났다.
+#
+#   platforms/android-37 이 설치된 platforms/android-37.0 에 우연히 걸려 통과했고
+#   ';' 로 적은 두 항목은 목록의 '/' 표기와 영원히 불일치해 매 실행 다시 받았다
+#
+# 목록이 찍는 표기를 그대로 뽑아 정확히 비교한다.
+- name: Collect the installed Android SDK package ids
+  ansible.builtin.set_fact:
+    android_installed_sdk_packages: >-
+      {{ android_sdk_list.stdout_lines
+         | select('match', '^\s+\S')
+         | map('regex_replace', '^\s+(\S+).*$', '\1')
+         | list }}
+  tags: macos
+
+# sdk install 도 실패할 때 종료 코드 0 을 돌려준다. id 를 잘못 적으면 stdout 에
+# "Package ... not found." 만 찍고 조용히 지나가므로, 그 문자열로 실패를 잡는다.
 - name: Install missing Android SDK components
-  ansible.builtin.command: '{{ android_cli_bin }} sdk install "{{ item.sdk_package }}"'
-  when:
-    - sdk_list_output.stdout is defined
-    - item.sdk_package not in sdk_list_output.stdout
-  loop:
-    - sdk_package: "cmdline-tools;latest"
-    - sdk_package: "platform-tools"
-    - sdk_package: "emulator"
-    - sdk_package: "platforms/android-37"
-    - sdk_package: "build-tools/37.0.0"
-    - sdk_package: "system-images;android-37.1;google_apis_playstore_ps16k;arm64-v8a"
+  ansible.builtin.command: '{{ android_cli_bin }} sdk install "{{ item }}"'
+  loop: "{{ android_sdk_packages | difference(android_installed_sdk_packages) }}"
   register: sdk_install
   changed_when: sdk_install.rc == 0
+  failed_when: "'not found' in sdk_install.stdout"
   tags: macos
 
 # pipefail 이 없으면 sdkmanager 가 실패해도 파이프 전체의 종료 코드는 `yes` 의 0 이라
