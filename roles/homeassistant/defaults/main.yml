@@ -1,4 +1,5 @@
 ---
+homeassistant_image: "ghcr.io/home-assistant/home-assistant:2026.9.2"
 homeassistant_directory: "path/to/config"
 homeassistant_external_devices: []
 homeassistant_zigbee_serials: []

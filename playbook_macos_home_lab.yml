@@ -55,11 +55,6 @@
         name: homeassistant
       tags: server, macos, unix
 
-    - name: Configure duckdns
-      ansible.builtin.include_role:
-        name: duckdns
-      tags: server, macos, unix
-
     - name: Configure vaultwarden
       ansible.builtin.include_role:
         name: vaultwarden

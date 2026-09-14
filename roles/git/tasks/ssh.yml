@@ -1,27 +1,20 @@
 ---
-- name: Check if SSH private key exists
+- name: Check whether the per-device GitHub SSH key exists
   ansible.builtin.stat:
     path: "{{ git_github_ssh_key_path }}"
   register: ssh_key_file
   become: false
   tags: unix
 
-- name: Ensure .ssh directory exists
-  ansible.builtin.file:
-    path: "{{ git_github_ssh_key_path | dirname }}"
-    state: directory
-    mode: "0700"
-  become: false
-  when: not ssh_key_file.stat.exists
-  tags: unix
-
-- name: Add SSH private key if absent
-  ansible.builtin.copy:
-    content: "{{ github_ssh_private_key }}"
-    dest: "{{ git_github_ssh_key_path }}"
-    mode: "0600"
-  become: false
-  when: not ssh_key_file.stat.exists
+- name: Require the provision-created per-device GitHub SSH key
+  ansible.builtin.assert:
+    that:
+      - ssh_key_file.stat.exists
+      - ssh_key_file.stat.isreg
+    fail_msg: >-
+      {{ git_github_ssh_key_path }} is missing. Run ./provision mac-dev so the
+      key is generated locally and registered with GitHub.
+    quiet: true
   tags: unix
 
 - name: Verify SSH private key permissions
@@ -29,7 +22,6 @@
     path: "{{ git_github_ssh_key_path }}"
     mode: "0600"
   become: false
-  when: ssh_key_file.stat.exists
   tags: unix
 
 - name: Configure SSH for GitHub
@@ -40,7 +32,9 @@
     block: |
       Host github.com
         AddKeysToAgent yes
-        IdentityFile ~/.ssh/github
+        UseKeychain yes
+        IdentitiesOnly yes
+        IdentityFile {{ git_github_ssh_key_path }}
     marker: "# --- {mark} ANSIBLE MANAGED BLOCK - GitHub ---"
   become: false
   tags: unix

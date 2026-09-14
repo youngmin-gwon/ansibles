@@ -1,6 +1,5 @@
 ---
 packages_common_packages:
-  - gnupg
   - coreutils
   - curl
   - wget
@@ -20,6 +19,8 @@ packages_common_packages:
   - zellij
   - ghostscript
   - imagemagick
+  # mise 는 여기 두지 않는다. language_manager 역할이 설치하고, 셸 활성화와 asdf 제거까지
+  # 한 묶음으로 다룬다 — 설치만 따로 떨어져 있으면 절반만 된 상태가 생긴다.
 
 packages_mac_only_packages:
   - awk
@@ -49,7 +50,6 @@ packages_mac_gui_packages:
   - codex
   - claude-code
   - font-jetbrains-mono-nerd-font
-  - font-goorm-sans-code
   - swiftformat-for-xcode
   - rustdesk
   - claude

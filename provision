@@ -1,0 +1,200 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "$0")" && pwd)"
+readonly SCRIPT_DIR
+readonly PYTHON_FORMULA="python@3.14"
+readonly GITHUB_HOST="github.com"
+
+profile="mac-dev"
+user_only=false
+
+usage() {
+  printf 'Usage: %s [mac-dev|mac-home-lab] [--user-only]\n' "$0"
+}
+
+for argument in "$@"; do
+  case "$argument" in
+    mac-dev|mac-home-lab)
+      profile="$argument"
+      ;;
+    --user-only)
+      user_only=true
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      printf 'Unknown argument: %s\n' "$argument" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+done
+
+if [[ "$(uname -s)" != "Darwin" ]]; then
+  printf 'This provision command currently supports macOS only.\n' >&2
+  exit 1
+fi
+
+cd "$SCRIPT_DIR"
+
+if ! xcode-select -p >/dev/null 2>&1; then
+  printf 'Requesting installation of Xcode Command Line Tools.\n'
+  xcode-select --install
+  printf 'Complete the installer and run this command again.\n' >&2
+  exit 1
+fi
+
+if ! command -v brew >/dev/null 2>&1; then
+  printf 'Installing Homebrew from its official installer.\n'
+  /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+fi
+
+if [[ -x /opt/homebrew/bin/brew ]]; then
+  eval "$(/opt/homebrew/bin/brew shellenv)"
+elif [[ -x /usr/local/bin/brew ]]; then
+  eval "$(/usr/local/bin/brew shellenv)"
+fi
+
+for formula in "$PYTHON_FORMULA" gh; do
+  if ! brew list --formula "$formula" >/dev/null 2>&1; then
+    brew install "$formula"
+  fi
+done
+
+python_executable="$(brew --prefix "$PYTHON_FORMULA")/bin/python3.14"
+if [[ ! -x "$python_executable" ]]; then
+  printf 'Python executable was not found at %s\n' "$python_executable" >&2
+  exit 1
+fi
+
+mkdir -p .ansible/collections .ansible/tmp
+
+if [[ ! -x .ansible/venv/bin/python ]]; then
+  "$python_executable" -m venv .ansible/venv
+fi
+
+.ansible/venv/bin/python -m pip install \
+  --disable-pip-version-check \
+  --requirement requirements.txt
+
+ANSIBLE_LOCAL_TEMP="$SCRIPT_DIR/.ansible/tmp" \
+  .ansible/venv/bin/ansible-galaxy collection install \
+  --requirements-file requirements.yml \
+  --collections-path .ansible/collections
+
+github_key_is_registered() {
+  local api_endpoint="$1"
+  local public_key="$2"
+
+  gh api --paginate "$api_endpoint" --jq '.[].key' 2>/dev/null \
+    | cut -d ' ' -f 1-2 \
+    | grep -Fqx "$public_key"
+}
+
+setup_github_identity() {
+  local ssh_directory="${HOME}/.ssh"
+  local private_key="${ssh_directory}/github_ed25519"
+  local public_key_file="${private_key}.pub"
+  local key_comment
+  local public_key
+  local key_fingerprint
+  local computer_name
+  local ssh_exit_code
+
+  if ! gh auth status --hostname "$GITHUB_HOST" >/dev/null 2>&1; then
+    gh auth login \
+      --hostname "$GITHUB_HOST" \
+      --web \
+      --git-protocol ssh \
+      --skip-ssh-key
+  fi
+
+  mkdir -p "$ssh_directory"
+  chmod 0700 "$ssh_directory"
+
+  if [[ ! -f "$private_key" ]]; then
+    key_comment="$(git config --global user.email || true)"
+    if [[ -z "$key_comment" ]]; then
+      key_comment="$(gh api user --jq '.login')@github"
+    fi
+
+    printf 'Creating a per-device GitHub SSH key at %s\n' "$private_key"
+    printf 'Choose a passphrase when ssh-keygen asks for one.\n'
+    ssh-keygen -t ed25519 -a 100 -C "$key_comment" -f "$private_key"
+  fi
+
+  if ssh-keygen -y -P "" -f "$private_key" >/dev/null 2>&1; then
+    printf 'The GitHub SSH key must be protected with a non-empty passphrase: %s\n' \
+      "$private_key" >&2
+    exit 1
+  fi
+
+  if [[ ! -f "$public_key_file" ]]; then
+    ssh-keygen -y -f "$private_key" >"$public_key_file"
+  fi
+
+  chmod 0600 "$private_key"
+  chmod 0644 "$public_key_file"
+
+  key_fingerprint="$(ssh-keygen -lf "$public_key_file" -E sha256 | awk '{print $2}')"
+  if ! ssh-add -l -E sha256 2>/dev/null | grep -Fq "$key_fingerprint"; then
+    ssh-add --apple-use-keychain "$private_key"
+  fi
+
+  public_key="$(cut -d ' ' -f 1-2 "$public_key_file")"
+  computer_name="$(scutil --get ComputerName 2>/dev/null || hostname -s)"
+
+  if ! github_key_is_registered user/keys "$public_key"; then
+    gh ssh-key add "$public_key_file" \
+      --type authentication \
+      --title "$computer_name"
+  fi
+
+  if ! github_key_is_registered user/ssh_signing_keys "$public_key"; then
+    gh ssh-key add "$public_key_file" \
+      --type signing \
+      --title "$computer_name signing"
+  fi
+
+  gh config set git_protocol ssh --host "$GITHUB_HOST"
+
+  ssh_exit_code=0
+  ssh -T -o IdentitiesOnly=yes -i "$private_key" "git@${GITHUB_HOST}" \
+    || ssh_exit_code=$?
+  if [[ "$ssh_exit_code" -ne 1 ]]; then
+    printf 'GitHub did not accept the new SSH key (ssh exit code %s).\n' \
+      "$ssh_exit_code" >&2
+    exit 1
+  fi
+
+  if [[ -f "${HOME}/.ssh/github" ]]; then
+    printf '%s\n' \
+      'The previous ~/.ssh/github key still exists.' \
+      'After verifying a signed push, revoke its GitHub entry and remove the local file.'
+  fi
+}
+
+ansible_arguments=()
+case "$profile" in
+  mac-dev)
+    setup_github_identity
+    ansible_arguments=(playbook_macos_dev.yml --tags "macos,unix,privileged" --ask-become-pass)
+    if [[ "$user_only" == true ]]; then
+      ansible_arguments=(playbook_macos_dev.yml --tags "macos,unix" --skip-tags privileged)
+    fi
+    ;;
+  mac-home-lab)
+    if [[ "$user_only" == true ]]; then
+      printf '%s\n' '--user-only is only valid with mac-dev.' >&2
+      exit 2
+    fi
+    ansible_arguments=(playbook_macos_home_lab.yml --tags "server,macos,unix")
+    ;;
+esac
+
+ANSIBLE_LOCAL_TEMP="$SCRIPT_DIR/.ansible/tmp" \
+  .ansible/venv/bin/ansible-playbook "${ansible_arguments[@]}"

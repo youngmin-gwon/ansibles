@@ -1,4 +1,5 @@
 **/.venv
+.ansible/
 
 # related to personal information
 roles/git/files/config

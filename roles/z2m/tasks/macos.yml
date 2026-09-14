@@ -25,7 +25,7 @@
   ansible.builtin.git:
     repo: "https://github.com/Koenkk/zigbee2mqtt.git"
     dest: "{{ zigbee2mqtt_directory }}"
-    version: 2.6.0
+    version: "{{ z2m_zigbee2mqtt_version }}"
   when: not zigbee2mqtt_dir_stat.stat.exists
   tags: unix
 
@@ -63,7 +63,7 @@
 - name: Install Node.js packages for zigbee2mqtt
   community.general.pnpm:
     path: "{{ zigbee2mqtt_directory }}"
-    state: latest
+    state: present
   tags: unix
 
 - name: Create a launchd service file

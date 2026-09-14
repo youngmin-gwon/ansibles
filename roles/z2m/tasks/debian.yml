@@ -36,7 +36,7 @@
 - name: Ensure mosquitto Docker container is running and configured
   community.docker.docker_container:
     name: mosquitto
-    image: eclipse-mosquitto:latest
+    image: "{{ z2m_mosquitto_image }}"
     state: started
     restart_policy: unless-stopped
     ports:
@@ -54,7 +54,7 @@
 - name: Ensure zigbee2mqtt Docker container is running and configured
   community.docker.docker_container:
     name: zigbee2mqtt
-    image: ghcr.io/koenkk/zigbee2mqtt:latest
+    image: "{{ z2m_zigbee2mqtt_image }}"
     state: started
     restart_policy: unless-stopped
     ports:

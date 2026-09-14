@@ -1,3 +1,13 @@
 ---
-java_version: temurin-25.0.1+8.0.LTS
-java_directory_url: https://github.com/halcyon/asdf-java.git
+# 메이저까지만 정하고 패치는 `mise latest` 가 고르게 둔다. 고정 자체는 그 결과인 구체
+# 버전으로 하므로(roles/java/tasks/main.yml) 재현성은 유지되고, 패치가 올라갈 때 이 파일을
+# 손으로 고칠 일만 없어진다.
+#
+#   mise latest java@temurin-25 → temurin-25.0.4+101.0.LTS
+#
+# 예전 값은 asdf-java 표기인 "temurin-25.0.1+8.0.LTS" 였다. mise 도 그 표기를 읽기는
+# 하지만(확인함), 그렇게 두면 패치가 올라갈 때마다 이 줄을 손으로 고쳐야 한다.
+#
+# 플러그인 저장소 주소(java_directory_url)는 지웠다. mise 레지스트리에 java 가 있어
+# 플러그인을 따로 붙이지 않는다.
+java_version: temurin-25

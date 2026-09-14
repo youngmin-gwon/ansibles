@@ -1,2 +1,3 @@
 ---
 rustdesk_directory: path/to/rustdesk
+rustdesk_server_image: "rustdesk/rustdesk-server:1.1.16"

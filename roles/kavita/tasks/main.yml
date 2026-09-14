@@ -38,7 +38,7 @@
 - name: Ensure Kavita Docker container is running and configured
   community.docker.docker_container:
     name: kavita # Sets the Docker container name
-    image: jvmilazz0/kavita:latest # Specifies the Docker image to pull and run
+    image: "{{ kavita_image }}"
     state: started # Ensures the container is in a 'started' state (creates if not exists)
     restart_policy: unless-stopped # Container restarts automatically unless explicitly stopped
     ports:

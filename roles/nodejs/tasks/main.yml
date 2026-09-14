@@ -1,61 +1,72 @@
 ---
-- name: Check if Node.js plugin is already added
-  ansible.builtin.command: asdf plugin list
-  register: plugin_list
+# mise 에서 이 도구의 이름은 node 다(asdf 는 nodejs 였다). 아래 태스크들이 모두 node 를
+# 쓰고, 예전 이름으로 남은 고정 줄은 지운다 — 두 줄이 공존하면 어느 쪽이 이기는지가
+# 불분명해진다.
+- name: Get the requested version of Node.js for {{ nodejs_version }}
+  ansible.builtin.command: mise latest node@{{ nodejs_version }}
+  register: nodejs_latest
   changed_when: false
-  failed_when: false
   become: false
   tags: unix
 
-- name: Add Node.js plugin if not already added
-  ansible.builtin.command: asdf plugin add nodejs https://github.com/asdf-vm/asdf-nodejs.git
-  when: "'nodejs' not in plugin_list.stdout"
-  register: nodejs_plugin_added
-  changed_when: nodejs_plugin_added.rc == 0
-  become: false
-  tags: unix
-
-- name: Check if Node.js is already installed
-  ansible.builtin.command: asdf list nodejs
+- name: Check which Node.js versions are installed
+  ansible.builtin.command: mise ls --installed node
   register: nodejs_list
-  failed_when: false
   changed_when: false
-  tags: unix
-
-- name: Install LTS version of Node.js if not already installed
-  ansible.builtin.command: asdf install nodejs {{ nodejs_version }}
-  when: "nodejs_version not in nodejs_list.stdout"
-  register: nodejs_install
-  failed_when: "'already installed' not in nodejs_install.stdout and nodejs_install.rc != 0"
-  changed_when: nodejs_install.rc == 0
-  tags: unix
-
-- name: Set global Node.js version
-  ansible.builtin.command: asdf set nodejs {{ nodejs_version }}
-  args:
-    chdir: "{{ ansible_env.HOME }}"
-  when: "nodejs_version not in nodejs_list.stdout"
-  changed_when: nodejs_install.changed
+  failed_when: false
   become: false
   tags: unix
 
+- name: Install Node.js {{ nodejs_latest.stdout }}
+  ansible.builtin.command: mise install node@{{ nodejs_latest.stdout }}
+  when: nodejs_latest.stdout not in nodejs_list.stdout
+  register: nodejs_install
+  changed_when: nodejs_install.rc == 0
+  become: false
+  tags: unix
+
+- name: Remove the asdf-era nodejs pin
+  ansible.builtin.lineinfile:
+    path: "{{ home_path }}/.tool-versions"
+    regexp: ^nodejs\s
+    state: absent
+  become: false
+  tags: unix
+
+# ~/.tool-versions 에 쓰는 이유는 roles/java/tasks/main.yml 의 같은 태스크 주석 참고.
+- name: Pin Node.js globally
+  ansible.builtin.lineinfile:
+    path: "{{ home_path }}/.tool-versions"
+    regexp: ^node\s
+    line: node {{ nodejs_latest.stdout }}
+    create: true
+    mode: "0644"
+  become: false
+  tags: unix
+
+# corepack 과 pnpm 은 mise 가 설치한 node 의 bin 아래에 있다. ansible 의 command 모듈은
+# 셸 rc 를 읽지 않아 mise 셰임이 PATH 에 없으므로, 맨몸으로 부르면 "corepack: not found"
+# 로 깨진다. mise exec 로 node 환경을 거쳐 부른다.
 - name: Find the pnpm executable path
-  ansible.builtin.command: "which pnpm"
+  ansible.builtin.command: mise exec node@{{ nodejs_latest.stdout }} -- which pnpm
   register: pnpm_path_result
   failed_when: false
   changed_when: false
+  become: false
   tags: unix
 
 - name: Prepare corepack for pnpm when pnpm not installed
-  ansible.builtin.command: corepack enable
+  ansible.builtin.command: mise exec node@{{ nodejs_latest.stdout }} -- corepack enable
   register: pnpm_prepare
   when: pnpm_path_result.rc != 0
   changed_when: pnpm_prepare.rc == 0
+  become: false
   tags: unix
 
 - name: Install pnpm when pnpm not installed
-  ansible.builtin.command: corepack prepare pnpm@latest --activate
+  ansible.builtin.command: mise exec node@{{ nodejs_latest.stdout }} -- corepack prepare pnpm@latest --activate
   register: pnpm_install
   when: pnpm_path_result.rc != 0
   changed_when: pnpm_install.rc == 0
+  become: false
   tags: unix

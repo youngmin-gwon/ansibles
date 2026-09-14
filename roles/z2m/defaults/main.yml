@@ -1,2 +1,5 @@
 ---
 z2m_usb_device_path: /dev/tty.usbserial-210
+z2m_zigbee2mqtt_version: "2.10.1"
+z2m_zigbee2mqtt_image: "ghcr.io/koenkk/zigbee2mqtt:2.10.1"
+z2m_mosquitto_image: "eclipse-mosquitto:2.1.3"

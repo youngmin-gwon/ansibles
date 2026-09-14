@@ -17,6 +17,8 @@
 - name: Install android-studio-preview@canary Cask
   ansible.builtin.command: brew install --cask android-studio-preview@canary
   when: android_studio_preview_check.rc != 0
+  register: android_studio_preview_install
+  changed_when: android_studio_preview_install.rc == 0
   become: false
   tags: macos
 
@@ -39,10 +41,15 @@
   failed_when: false
   tags: macos
 
+# curl 대신 get_url 을 쓴다. 받는 것이 실행 파일인데 curl 판에는 chmod 가 없어서 내려받아도
+# 실행 권한이 붙지 않았다 — mode 로 함께 해결된다. force: false 가 예전 creates 와 같은
+# 역할을 해서, 파일이 이미 있으면 건드리지 않는다.
 - name: Download Android CLI binary
-  ansible.builtin.command:
-    cmd: curl -fsSL -o "{{ ansible_user_dir }}/.local/bin/android" "{{ android_cli_url }}"
-    creates: "{{ ansible_user_dir }}/.local/bin/android"
+  ansible.builtin.get_url:
+    url: "{{ android_cli_url }}"
+    dest: "{{ ansible_user_dir }}/.local/bin/android"
+    mode: "0755"
+    force: false
   when: android_cli_which.rc != 0
   tags: macos
 
@@ -75,13 +82,19 @@
     - sdk_package: "emulator"
     - sdk_package: "platforms/android-37"
     - sdk_package: "build-tools/37.0.0"
-    - sdk_package: "system-images/android-37.0/google_apis_ps16k/arm64-v8a"
+    - sdk_package: "system-images;android-37.1;google_apis_playstore_ps16k;arm64-v8a"
+  register: sdk_install
+  changed_when: sdk_install.rc == 0
   tags: macos
 
+# pipefail 이 없으면 sdkmanager 가 실패해도 파이프 전체의 종료 코드는 `yes` 의 0 이라
+# 라이선스 동의가 실패한 채로 통과한다. pipefail 은 POSIX sh 에 없어 bash 를 지정한다.
 - name: Accept Android SDK licenses (Idempotent)
   ansible.builtin.shell: |
+    set -o pipefail
     yes | {{ android_sdk_root }}/cmdline-tools/latest/bin/sdkmanager --licenses
   args:
+    executable: /bin/bash
     creates: "{{ android_sdk_root }}/licenses/android-sdk-license"
   tags: macos
 
@@ -91,9 +104,7 @@
     dest: "{{ home_path }}/{{ item }}"
     force: false
     mode: "0644"
-  loop:
-    - .bashrc
-    - .zshrc
+  loop: "{{ shell_rc_files }}"
   tags: macos
 
 - name: Ensure Android SDK paths are in shell configurations
@@ -107,9 +118,7 @@
     insertbefore: "^{{ custom_config_end_delimiter }}"
     state: present
     marker: "# --- {mark} Android SDK ---"
-  loop:
-    - .bashrc
-    - .zshrc
+  loop: "{{ shell_rc_files }}"
   become: false
   tags: macos
   notify: Reload shell

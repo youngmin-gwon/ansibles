@@ -9,11 +9,12 @@
   when: ansible_os_family == "Debian"
   tags: debian
 
-- name: Add aliases in zsh configuration
+- name: Add aliases in shell configuration
   ansible.builtin.lineinfile:
-    path: "{{ dotfiles_directory_path }}/zsh/aliases.zsh"
+    path: "{{ dotfiles_directory_path }}/{{ item }}/aliases.{{ item }}"
     line: alias rm='trash -v'
     insertbefore: "^{{ custom_config_end_delimiter }}"
     state: present
+  loop: "{{ shell_names }}"
   become: false
   tags: unix

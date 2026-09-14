@@ -31,11 +31,14 @@
   become: false
   tags: unix
 
-- name: Add Starship init line to .zshrc if Starship is installed
+# 이름은 .zshrc 라면서 .bashrc 에 bash 용 init 을 쓰고 있었다. starship init 은 셸마다
+# 인자가 다르므로 rc 파일과 셸 이름을 짝지어 돈다(item.0 = .zshrc, item.1 = zsh).
+- name: Add Starship init line to shell rc files if Starship is installed
   ansible.builtin.blockinfile:
-    path: "{{ home_path }}/.bashrc"
-    block: 'eval "$(starship init bash)"'
+    path: "{{ home_path }}/{{ item.0 }}"
+    block: 'eval "$(starship init {{ item.1 }})"'
     insertbefore: "^{{ custom_config_end_delimiter }}"
     marker: "# --- {mark} starship ---"
     state: present
+  loop: "{{ shell_rc_files | zip(shell_names) | list }}"
   tags: unix

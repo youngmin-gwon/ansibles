@@ -31,29 +31,23 @@
   become: false
   tags: unix
 
-- name: Add aliases in bash configuration
+- name: Add aliases in shell configuration
   ansible.builtin.lineinfile:
-    path: "{{ dotfiles_directory_path }}/bash/aliases.bash"
+    path: "{{ dotfiles_directory_path }}/{{ item }}/aliases.{{ item }}"
     line: alias vi='hx'
     insertbefore: "^{{ custom_config_end_delimiter }}"
     state: present
+  loop: "{{ shell_names }}"
   become: false
   tags: unix
 
-- name: Add configurations in bash configuration
+# 두 줄을 각각 같은 이름의 태스크로 두 번 쓰고 있었다. 셸 목록과 곱해서 한 번에 넣는다.
+- name: Add configurations in shell configuration
   ansible.builtin.lineinfile:
-    path: "{{ dotfiles_directory_path }}/bash/configs.bash"
-    line: export VISUAL=hx
+    path: "{{ dotfiles_directory_path }}/{{ item.0 }}/configs.{{ item.0 }}"
+    line: "{{ item.1 }}"
     insertbefore: "^{{ custom_config_end_delimiter }}"
     state: present
-  become: false
-  tags: unix
-
-- name: Add configurations in bash configuration
-  ansible.builtin.lineinfile:
-    path: "{{ dotfiles_directory_path }}/bash/configs.bash"
-    line: export EDITOR=hx
-    insertbefore: "^{{ custom_config_end_delimiter }}"
-    state: present
+  loop: "{{ shell_names | product(['export VISUAL=hx', 'export EDITOR=hx']) | list }}"
   become: false
   tags: unix

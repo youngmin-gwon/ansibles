@@ -50,6 +50,7 @@
     src: "zshrc.j2"
     dest: "{{ home_path }}/.zshrc"
     mode: "0664"
+    force: false
   become: false
   tags: unix
 
@@ -58,6 +59,7 @@
     src: "zsh_aliases.j2"
     dest: "{{ dotfiles_zsh_path }}/aliases.zsh"
     mode: "0664"
+    force: false
   become: false
   tags: unix
 
@@ -66,6 +68,7 @@
     src: "zsh_configs.j2"
     dest: "{{ dotfiles_zsh_path }}/configs.zsh"
     mode: "0664"
+    force: false
   become: false
   tags: unix
 
@@ -74,13 +77,15 @@
     src: "zsh_functions.j2"
     dest: "{{ dotfiles_zsh_path }}/functions.zsh"
     mode: "0664"
+    force: false
   become: false
   tags: unix
 
 - name: Ensure .zshrc exists
-  ansible.builtin.file:
-    path: "{{ home_path }}/.zshrc"
-    state: touch
+  ansible.builtin.copy:
+    content: ""
+    dest: "{{ home_path }}/.zshrc"
+    force: false
     mode: "0644"
   tags: unix
 

@@ -47,7 +47,7 @@
 - name: Ensure Home Assistant Docker container is running and configured
   community.docker.docker_container:
     name: homeassistant
-    image: ghcr.io/home-assistant/home-assistant:stable
+    image: "{{ homeassistant_image }}"
     state: started
     privileged: true
     restart_policy: unless-stopped

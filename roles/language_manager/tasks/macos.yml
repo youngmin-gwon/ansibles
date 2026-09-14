@@ -1,30 +1,118 @@
 ---
-- name: Ensure asdf in macOS
+# 언어 런타임은 mise 가 관리한다. asdf 에서 옮겨 왔다.
+#
+# 옮긴 이유 두 가지.
+#   1. 속도. mise 는 Ruby 를 미리 컴파일된 바이너리로 받는다(리눅스 CI 실측 5.9초).
+#      asdf 의 ruby-build 는 소스를 컴파일해 수 분이 걸린다.
+#   2. 플러그인이 필요 없다. 아래 java/kotlin/node/flutter 역할에서 `plugin add` 단계가
+#      통째로 사라졌다 — 도구마다 관리자가 다른 셸 스크립트에 기대지 않는다.
+# mise 는 여기서만 설치한다. 이 역할이 mise 를 필요로 하는 유일한 곳이기 때문이다.
+#
+# 예전에는 coreutils·curl·git 도 함께 깔았는데 셋 다 다른 곳에 이미 있다 — coreutils 와
+# curl 은 packages 역할의 공통 목록에, git 은 git 역할에. 같은 패키지를 두 곳에서 선언하면
+# 어느 쪽이 진짜 기준인지 알 수 없어진다. 게다가 그 셋은 asdf 시절 ruby-build 가 소스를
+# 컴파일하느라 필요했던 것이고, mise 는 미리 컴파일된 바이너리를 받으므로 이제 무관하다.
+- name: Ensure mise in macOS
   community.general.homebrew:
     state: present
-    name:
-      - coreutils
-      - curl
-      - git
-      - asdf
+    name: mise
   become: false
   tags: macos
 
-- name: Ensure .bashrc exists
-  ansible.builtin.file:
-    path: "{{ home_path }}/.bashrc"
-    state: touch
-    mode: "0644"
+# asdf 와 mise 를 함께 켜 두면 셰임이 PATH 에서 서로를 가린다. 패키지를 지워 하나만 남긴다.
+# ~/.asdf 아래 설치물은 건드리지 않으므로, 되돌리려면 `brew install asdf` 한 번이면 된다.
+- name: Remove asdf in macOS
+  community.general.homebrew:
+    state: absent
+    name: asdf
+  become: false
+  tags: macos
+
+# direnv 도 함께 걷어낸다. mise 가 디렉터리별 환경 변수를 직접 다루기 때문이다
+# (mise.toml 의 [env], 그리고 mise.local.toml 은 커밋하지 않는 쪽).
+#
+# 쓰던 .envrc 두 개가 실제로 하는 일은 정적 export 와 `$(asdf where flutter)` 한 줄뿐이라
+# mise 로 그대로 옮길 수 있다. source_up·dotenv·PATH_add·layout 같은 direnv 고유 기능은
+# 한 곳도 쓰지 않았다 — 남겨 둘 이유가 없다.
+- name: Remove direnv in macOS
+  community.general.homebrew:
+    state: absent
+    name: direnv
+  become: false
+  tags: macos
+
+# ~/.tool-versions 에 "direnv 2.35.0" 이 남아 있지만, 실제 direnv 는 brew 에서 온 2.37.1
+# 이고 asdf 로 설치된 적이 없다. 아무것도 읽지 않는 고정이라 드리프트일 뿐이다.
+- name: Remove the stale direnv pin
+  ansible.builtin.lineinfile:
+    path: "{{ home_path }}/.tool-versions"
+    regexp: ^direnv\s
+    state: absent
+  become: false
   tags: unix
 
-- name: Ensure .bashrc includes asdf initialization
+# 정리 대상은 shell_rc_files 보다 넓다. 지금 쓰지 않는 셸의 rc 파일에도 예전 블록이 남아
+# 있을 수 있고, 남겨 두면 그 셸을 열 때마다 없는 명령을 부르려 해서 오류가 난다.
+# 넣는 것은 shell_rc_files 에만, 걷어내는 것은 과거에 썼던 파일까지.
+- name: Ensure shell rc files exist
+  ansible.builtin.copy:
+    content: ""
+    dest: "{{ home_path }}/{{ item }}"
+    force: false
+    mode: "0644"
+  loop: "{{ (shell_rc_files + ['.zshrc', '.bashrc']) | unique }}"
+  tags: unix
+
+- name: Remove asdf initialization from shell rc files
   ansible.builtin.blockinfile:
-    path: "{{ home_path }}/.bashrc"
-    block: 'export PATH="${ASDF_DATA_DIR:-$HOME/.asdf}/shims:$PATH"'
+    path: "{{ home_path }}/{{ item }}"
+    marker: "# --- {mark} asdf ---"
+    state: absent
+  loop: "{{ (shell_rc_files + ['.zshrc', '.bashrc']) | unique }}"
+  become: false
+  notify: Reload shell
+  tags: unix
+
+# 훅을 지우지 않으면 direnv 를 지운 뒤에도 셸이 매번 `direnv hook` 을 부르려 해서
+# 새 셸마다 오류가 난다. 패키지 제거와 반드시 짝을 이뤄야 한다.
+#
+# 마커가 두 형태인 이유: 예전 direnv 역할은 "# --- {mark} direnv ---" 로 썼는데, 실제
+# ~/.zshrc 에 남아 있는 것은 뒤의 "---" 가 없는 "# --- BEGIN direnv" 형태다. blockinfile
+# 은 마커가 정확히 일치해야 지우므로 둘 다 훑는다.
+- name: Remove direnv initialization from shell rc files
+  ansible.builtin.blockinfile:
+    path: "{{ home_path }}/{{ item.0 }}"
+    marker: "{{ item.1 }}"
+    state: absent
+  loop: >-
+    {{ (shell_rc_files + ['.zshrc', '.bashrc']) | unique
+       | product(['# --- {mark} direnv ---', '# --- {mark} direnv']) | list }}
+  become: false
+  notify: Reload shell
+  tags: unix
+
+# direnv 의 승인 목록은 brew 로 지워지지 않는다. 해시 파일만 60개 남아 있었다.
+- name: Remove direnv state directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ home_path }}/.local/share/direnv"
+    - "{{ home_path }}/.config/direnv"
+  become: false
+  tags: unix
+
+# mise activate 는 셸마다 인자가 다르므로 rc 파일과 셸 이름을 짝지어 돈다
+# (item.0 = .zshrc, item.1 = zsh).
+- name: Ensure shell rc files include mise initialization
+  ansible.builtin.blockinfile:
+    path: "{{ home_path }}/{{ item.0 }}"
+    block: 'eval "$(mise activate {{ item.1 }})"'
     state: present
     mode: "0644"
     insertbefore: "^{{ custom_config_end_delimiter }}"
-    marker: "# --- {mark} asdf ---"
+    marker: "# --- {mark} mise ---"
+  loop: "{{ shell_rc_files | zip(shell_names) | list }}"
   become: false
   notify: Reload shell
   when:

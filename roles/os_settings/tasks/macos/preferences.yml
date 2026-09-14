@@ -102,7 +102,7 @@
     cmd: systemsetup -settimezone "{{ timezone }}"
   become: true
   changed_when: false
-  tags: macos
+  tags: privileged
 
 - name: Enable subpixel font rendering on non-Apple LCDs
   # Reference: https://github.com/kevinSuttle/macOS-Defaults/issues/17#issuecomment-266633501
@@ -134,4 +134,4 @@
     state: present
   become: true
   changed_when: false
-  tags: macos
+  tags: privileged

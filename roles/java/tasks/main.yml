@@ -1,40 +1,39 @@
 ---
-- name: Check if Java plugin is already added
-  ansible.builtin.command: asdf plugin list
-  register: plugin_list
+- name: Resolve the concrete Java version for {{ java_version }}
+  ansible.builtin.command: mise latest java@{{ java_version }}
+  register: java_latest
   changed_when: false
-  failed_when: false
   become: false
   tags: unix
 
-- name: Add Java plugin if not already added
-  ansible.builtin.command: asdf plugin add java {{ java_directory_url }}
-  when: "'java' not in plugin_list.stdout"
-  register: plugin_added
-  changed_when: plugin_added.rc == 0
-  become: false
-  tags: unix
-
-- name: Check if Java is already installed
-  ansible.builtin.command: asdf list java
+- name: Check which Java versions are installed
+  ansible.builtin.command: mise ls --installed java
   register: java_list
-  failed_when: false
   changed_when: false
+  failed_when: false
+  become: false
   tags: unix
 
-- name: Install {{ java_version }} version of Java if not already installed
-  ansible.builtin.command: asdf install java {{ java_version }}
-  when: "java_version not in java_list.stdout"
+- name: Install Java {{ java_latest.stdout }}
+  ansible.builtin.command: mise install java@{{ java_latest.stdout }}
+  when: java_latest.stdout not in java_list.stdout
   register: java_install
-  failed_when: "'already installed' not in java_install.stdout and java_install.rc != 0"
   changed_when: java_install.rc == 0
+  become: false
   tags: unix
 
-- name: Set global Java version
-  ansible.builtin.command: asdf set java {{ java_version }}
-  args:
-    chdir: "{{ ansible_env.HOME }}"
-  when: "java_version not in java_list.stdout"
-  changed_when: java_install.changed
+# 전역 고정은 ~/.tool-versions 에 남긴다.
+#
+# `mise use --global` 은 ~/.config/mise/config.toml 에 쓰는데, mise 의 우선순위에서는
+# $HOME 의 .tool-versions 가 그보다 높다. 두 곳에 적으면 .tool-versions 가 이기므로,
+# 거기에 쓰지 않으면 이 역할이 정한 버전이 조용히 무시된다. 다른 도구들의 고정도 이미
+# 그 파일에 있으니 전역 파일은 하나로 둔다.
+- name: Pin Java globally
+  ansible.builtin.lineinfile:
+    path: "{{ home_path }}/.tool-versions"
+    regexp: ^java\s
+    line: java {{ java_latest.stdout }}
+    create: true
+    mode: "0644"
   become: false
   tags: unix

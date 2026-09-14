@@ -1,7 +1,7 @@
 ---
 - name: Ensure destination directory exists
   ansible.builtin.file:
-    path: "{{ dotfiles_directory_path }}/git"
+    path: "{{ dotfiles_directory_path }}"
     state: directory
     mode: "0755"
   become: false
@@ -122,19 +122,12 @@
   become: false
   tags: unix
 
-- name: Ensure .config/git directory exists
-  ansible.builtin.file:
-    path: "{{ dotfiles_directory_path }}/git"
-    state: directory
-    mode: "0755"
-  become: false
-  tags: unix
 
 - name: Set user.name
   community.general.git_config:
     name: user.name
     scope: global
-    value: "{{ github_name }}"
+    value: "{{ git_github_name }}"
   become: false
   tags: unix
 
@@ -142,7 +135,7 @@
   community.general.git_config:
     name: user.email
     scope: global
-    value: "{{ github_email }}"
+    value: "{{ git_github_email }}"
   become: false
   tags: unix
 
@@ -162,18 +155,18 @@
   become: false
   tags: unix
 
-- name: Set gpg.program
+- name: Use SSH signatures for commits and tags
   community.general.git_config:
-    name: gpg.program
+    name: gpg.format
     scope: global
-    value: "gpg"
+    value: ssh
   become: false
   tags: unix
 
-- name: Set user.signingkey
+- name: Use the per-device GitHub public key for signing
   community.general.git_config:
     name: user.signingkey
     scope: global
-    value: "{{ gpg_signing_key }}"
+    value: "{{ git_github_ssh_public_key_path }}"
   become: false
   tags: unix

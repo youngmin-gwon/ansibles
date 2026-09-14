@@ -1,2 +1,5 @@
 ---
-git_github_ssh_key_path: "~/.ssh/github"
+git_github_name: Youngmin Gwon
+git_github_email: youngmin.gwon@gmail.com
+git_github_ssh_key_path: "{{ home_path }}/.ssh/github_ed25519"
+git_github_ssh_public_key_path: "{{ git_github_ssh_key_path }}.pub"

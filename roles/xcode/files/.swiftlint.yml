@@ -1,3 +1,4 @@
+---
 disabled_rules:
   - trailing_whitespace       # SwiftFormat handles this
   - todo                      # TODOs are fine globally

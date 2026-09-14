@@ -1,3 +1,6 @@
 ---
-vaultwarden_token: token_here
+vaultwarden_image: "vaultwarden/server:1.37.1"
 vaultwarden_data_directory: "/var/lib/vaultwarden"
+vaultwarden_domain: ""
+vaultwarden_admin_enabled: false
+vaultwarden_admin_token: ""

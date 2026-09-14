@@ -34,14 +34,6 @@
     - name: Force all notified handlers to run at this point, not waiting for normal sync points
       ansible.builtin.meta: flush_handlers
 
-    - name: Configure gpg
-      ansible.builtin.include_role:
-        name: gpg
-      tags: macos
-
-    - name: Force all notified handlers to run at this point, not waiting for normal sync points
-      ansible.builtin.meta: flush_handlers
-
     - name: Configure git
       ansible.builtin.include_role:
         name: git
@@ -114,25 +106,9 @@
     - name: Force all notified handlers to run at this point, not waiting for normal sync points
       ansible.builtin.meta: flush_handlers
 
-    - name: Configure direnv settings
-      ansible.builtin.include_role:
-        name: direnv
-      tags: macos
-
-    - name: Force all notified handlers to run at this point, not waiting for normal sync points
-      ansible.builtin.meta: flush_handlers
-
     - name: Configure rust settings
       ansible.builtin.include_role:
         name: rust
-      tags: macos
-
-    - name: Force all notified handlers to run at this point, not waiting for normal sync points
-      ansible.builtin.meta: flush_handlers
-
-    - name: Configure zig settings
-      ansible.builtin.include_role:
-        name: zig
       tags: macos
 
     - name: Force all notified handlers to run at this point, not waiting for normal sync points
@@ -149,6 +125,14 @@
     - name: Configure kotlin settings
       ansible.builtin.include_role:
         name: kotlin
+      tags: macos
+
+    - name: Force all notified handlers to run at this point, not waiting for normal sync points
+      ansible.builtin.meta: flush_handlers
+
+    - name: Configure nodejs settings
+      ansible.builtin.include_role:
+        name: nodejs
       tags: macos
 
     - name: Force all notified handlers to run at this point, not waiting for normal sync points

@@ -5,3 +5,28 @@ custom_config_end_delimiter: "# END CUSTOM CONFIG"
 
 is_local_connection: "{{ ansible_connection == 'local' }}"
 timezone: "Asia/Seoul"
+
+# 셸 설정을 어느 파일에 쓸지 한 곳에서 정한다.
+#
+# 예전에는 역할마다 파일명을 직접 적었고, 그래서 같은 성격의 설정이 두 파일로 갈렸다 —
+# gpg·rust·package_manager 는 .bashrc 에, starship 은 이름만 .zshrc 이고 실제로는 .bashrc 에.
+# zsh 를 쓰는 기계에서는 그 설정들이 아무 효과가 없었다.
+#
+# 게다가 zsh 역할이 매 실행마다 .zshrc 를 템플릿에서 새로 만들어 CUSTOM CONFIG 구간을
+# 비운다. .zshrc 에 쓰는 역할만 자기 블록을 되돌려 놓으므로, .bashrc 쪽 설정은 되돌아오지
+# 않는다. 조용히 사라지는 설정의 정체가 이것이었다.
+#
+# 셸 이름은 파일명에서 뽑는다(.zshrc -> zsh). bash 도 쓰게 되면 여기 한 줄 더하면 되고,
+# 역할은 하나도 고치지 않아도 된다.
+shell_rc_files:
+  - .zshrc
+
+# 위에서 뽑은 셸 이름(.zshrc -> zsh). 도트파일 경로가 셸 이름으로 갈라지기 때문에 필요하다.
+#
+#   {{ dotfiles_directory_path }}/{{ shell }}/aliases.{{ shell }}
+#   {{ dotfiles_directory_path }}/{{ shell }}/configs.{{ shell }}
+#
+# helix·lsd·ripgrep 은 이 경로를 bash 로 못 박아 두고 있었는데, bash 역할이 플레이북에
+# 없어 ~/.config/bash 가 아예 만들어지지 않는다. 그래서 lineinfile 이 "Destination ...
+# does not exist" 로 실패했다. 파일명에서 유도하면 셸을 바꿔도 따라온다.
+shell_names: "{{ shell_rc_files | map('regex_replace', '^\\.(.+)rc$', '\\1') | list }}"

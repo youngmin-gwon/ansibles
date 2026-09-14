@@ -6,18 +6,6 @@
   become: false
   tags: macos
 
-- name: Change admin default shell to zsh
-  ansible.builtin.shell: chsh -s $(which zsh)
-  become: true
-  changed_when: false
-  tags: macos
-
-- name: Change user default shell to zsh
-  ansible.builtin.shell: chsh -s $(which zsh) $(whoami)
-  become: true
-  changed_when: false
-  tags: macos
-
 - name: Ensure .zshrc exists
   ansible.builtin.file:
     path: "{{ home_path }}/.zshrc"

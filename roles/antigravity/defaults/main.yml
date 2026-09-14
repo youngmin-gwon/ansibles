@@ -9,7 +9,6 @@ antigravity_extensions:
   - bierner.markdown-mermaid
   - bierner.markdown-preview-github-styles
   - bpruitt-goddard.mermaid-markdown-syntax-highlighting
-  - cab404.vscode-direnv
   - christian-kohler.path-intellisense
   - chunsen.bracket-select
   - circlecodesolution.ccs-flutter-color
@@ -73,7 +72,6 @@ antigravity_extensions:
   - seatonjiang.gitmoji-vscode
   - sergelamikhov.lcov-lang
   - shd101wyy.markdown-preview-enhanced
-  - silverquark.dancehelix
   - streetsidesoftware.code-spell-checker
   - tamasfe.even-better-toml
   - usernamehw.errorlens

@@ -20,23 +20,28 @@
   changed_when: false
   tags: macos
 
-- name: Ensure .bashrc exists
-  ansible.builtin.file:
-    path: "{{ home_path }}/.bashrc"
-    state: touch
+# copy + force:false 를 쓴다. file 의 state:touch 는 파일이 이미 있어도 mtime 을 바꿔
+# 매 실행 changed 로 보고한다 — 바뀐 것이 없는데 바뀐 것처럼 보이는 잡음이었다.
+- name: Ensure shell rc files exist
+  ansible.builtin.copy:
+    content: ""
+    dest: "{{ home_path }}/{{ item }}"
+    force: false
     mode: "0644"
+  loop: "{{ shell_rc_files }}"
   when:
     - ansible_os_family == "Darwin"
   tags: macos
 
-- name: Ensure .bashrc includes Homebrew path for Apple Silicon-based machine
+- name: Ensure shell rc files include Homebrew path for Apple Silicon-based machine
   ansible.builtin.blockinfile:
-    path: "{{ home_path }}/.bashrc"
+    path: "{{ home_path }}/{{ item }}"
     block: "export PATH=/opt/homebrew/bin:$PATH"
     state: present
     insertafter: "^{{ custom_config_start_delimiter }}"
     mode: "0644"
     marker: "# --- {mark} Homebrew ---"
+  loop: "{{ shell_rc_files }}"
   become: false
   notify: Reload shell
   when:

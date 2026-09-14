@@ -17,6 +17,8 @@
     state: present
     name: "{{ packages_mac_gui_packages }}"
     upgrade_all: false
+    install_options:
+      - adopt
   become: false
   tags: macos
 

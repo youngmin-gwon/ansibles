@@ -1,0 +1,15 @@
+<application>
+  <component name="ProjectManager">
+    <defaultProject>
+      <component name="ActionsOnSaveManager">
+        <action id="ReformatCode" activated="true" />
+        <action id="OptimizeImports" activated="true" />
+        <action id="RearrangeCode" activated="true" />
+        <action id="CodeCleanup" activated="true" />
+      </component>
+      <component name="AutoImportSettings">
+        <option name="autoReloadType" value="NONE" />
+      </component>
+    </defaultProject>
+  </component>
+</application>

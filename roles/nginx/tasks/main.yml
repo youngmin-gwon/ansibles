@@ -41,7 +41,7 @@
 - name: Ensure Nginx Proxy Manager Docker container is running and configured
   community.docker.docker_container:
     name: nginx_proxy_manager
-    image: jc21/nginx-proxy-manager:latest
+    image: "{{ nginx_proxy_manager_image }}"
     state: started
     restart_policy: unless-stopped
     ports:

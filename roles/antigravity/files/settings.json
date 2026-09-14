@@ -83,9 +83,9 @@
   "editor.insertSpaces": true,
   "editor.bracketPairColorization.enabled": true,
   "editor.stickyScroll.enabled": true,
-  "editor.fontFamily": "goorm Sans Code, 'Courier New', monospace",
+  "editor.fontFamily": "JetBrainsMono Nerd Font Mono, 'Courier New', monospace",
   "terminal.integrated.fontFamily": "JetBrainsMono Nerd Font Mono",
-  "editor.inlayHints.fontFamily": "goorm Sans Code",
+  "editor.inlayHints.fontFamily": "JetBrainsMono Nerd Font Mono",
   "editor.fontLigatures": true,
   "editor.semanticTokenColorCustomizations": {
     "enabled": true,
@@ -270,5 +270,13 @@
     "default": "beside",
     "inspector": "sidebar"
   },
-  "python.languageServer": "Default"
+  "python.languageServer": "Default",
+  "yaml.disableSchemaDetection": [
+    "**/.github/workflows/*.yml",
+    "**/.github/workflows/*.yaml",
+    "**/.gitea/workflows/*.yml",
+    "**/.gitea/workflows/*.yaml",
+    "**/.forgejo/workflows/*.yml",
+    "**/.forgejo/workflows/*.yaml"
+  ]
 }

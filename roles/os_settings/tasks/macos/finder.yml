@@ -21,7 +21,7 @@
     - { key: "ShowMountedServersOnDesktop", type: "bool", value: "true" }
     - { key: "ShowRemovableMediaOnDesktop", type: "bool", value: "true" }
     # show dotfiles
-    - { key: "AppleShowAllFiles", type: "bool", value: "true" }
+    - { key: "AppleShowAllFiles", type: "string", value: "YES" }
     # Show status bar
     - { key: "ShowStatusBar", type: "bool", value: "true" }
     # Show path bar

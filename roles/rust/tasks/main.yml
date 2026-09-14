@@ -16,21 +16,27 @@
   when: rust_check.rc != 0
   tags: macos
 
-# Run rustup to install Rust if not installed
-- name: Install Rust using rustup
-  ansible.builtin.command: rustup-init -y
+# rustup-init 은 더 이상 없다. Homebrew 의 rustup formula(1.29.0)가 까는 바이너리는
+# rustup·cargo·rustdoc·rls 뿐이고, 툴체인 설치는 rustup 서브커맨드로 한다.
+# 예전 formula 이름이 rustup-init 이던 시절의 잔재였다.
+- name: Install Rust toolchain using rustup
+  ansible.builtin.command: rustup default stable
   args:
-    creates: ~/.cargo/bin/rustc
+    creates: "{{ home_path }}/.cargo/bin/rustc"
   when: rust_check.rc != 0
+  register: rustup_default
+  changed_when: rustup_default.rc == 0
+  become: false
   tags: unix
 
 # Ensure the environment variables are set for Rust
 - name: Ensure Cargo bin directory is in PATH
   ansible.builtin.blockinfile:
-    path: "{{ home_path }}/.bashrc"
+    path: "{{ home_path }}/{{ item }}"
     block: 'export PATH="$HOME/.cargo/bin:$PATH"'
     insertbefore: "^{{ custom_config_end_delimiter }}"
     state: present
     marker: "# --- {mark} rust cargo ---"
+  loop: "{{ shell_rc_files }}"
   notify: Reload shell
   tags: unix

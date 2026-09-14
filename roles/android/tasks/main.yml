@@ -33,7 +33,6 @@
 - name: Set common Android Studio options directory
   ansible.builtin.set_fact:
     common_options_subdir: "options"
-    common_keymaps_subdir: "keymaps"
     common_plugins_subdir: "plugins"
   tags: unix
 
@@ -41,16 +40,10 @@
   ansible.builtin.find:
     paths: "{{ role_path }}/files/options"
     file_type: file
+    recurse: no
     # android.sdk.path.xml은 템플릿으로 처리하므로 제외
     excludes: "android.sdk.path.xml"
   register: static_config_files_options
-  tags: unix
-
-- name: Find static keymaps files to link
-  ansible.builtin.find:
-    paths: "{{ role_path }}/files/keymaps"
-    file_type: file
-  register: static_config_files_keymaps
   tags: unix
 
 - name: Process Android Studio configuration for each installation
