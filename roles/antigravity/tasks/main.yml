@@ -13,16 +13,22 @@
     - macos
     - unix
 
+# antigravity-ide 는 설치에 실패해도 종료 코드 0 을 돌려준다. 그래서 성공/실패는
+# stdout 으로만 구분할 수 있다.
+#
+# 예전에는 changed_when 이 install_result.results 를 봤는데, .results 는 loop 가 끝나야
+# 생기고 changed_when 은 항목마다 평가된다. 그래서 `is defined` 가 매번 거짓이 되어
+# 어떤 경우에도 changed 를 보고할 수 없었고, failed_when: false 가 실패까지 덮었다.
+# Open VSX 에 없는 확장 23개가 매 실행 조용히 실패하던 것을 아무도 몰랐던 이유다.
+#
+# loop 안에서 install_result 는 그 항목의 결과를 가리킨다. .results 를 거치면 안 된다.
 - name: Install missing extensions
   ansible.builtin.command:
     cmd: antigravity-ide --install-extension "{{ item }}"
   loop: "{{ antigravity_extensions | difference(installed_extensions.stdout_lines) }}"
-  when: antigravity_extensions | difference(installed_extensions.stdout_lines) | length > 0
   register: install_result
-  changed_when: >
-    install_result.results is defined and
-    install_result.results | selectattr('stdout', 'defined') | selectattr('stdout', 'search', 'was successfully installed') | list | length > 0
-  failed_when: false
+  changed_when: "'was successfully installed' in install_result.stdout"
+  failed_when: "'Failed Installing Extensions' in install_result.stdout"
   tags:
     - macos
     - unix

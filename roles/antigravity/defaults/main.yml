@@ -1,10 +1,26 @@
 ---
+# Antigravity 는 확장을 Open VSX 에서 받는다. VS Code Marketplace 가 아니다.
+#
+# 예전 목록에는 Open VSX 에 없는 확장 23개가 섞여 있었는데, CLI 가 실패해도 종료 코드
+# 0 을 돌려주는 탓에 매 실행 23번을 헛돌고도 아무 표시가 나지 않았다. 아래 ID 들이
+# 그것이고, 다시 넣기 전에 https://open-vsx.org/api/<publisher>/<name> 이 200 을
+# 주는지 확인할 것:
+#
+#   MS 독점(Open VSX 에 영원히 안 올라옴): ms-python.vscode-pylance,
+#     ms-vscode-remote.remote-ssh, ms-vscode-remote.remote-ssh-edit,
+#     ms-vscode-remote.remote-containers, ms-vscode.remote-explorer,
+#     ms-vscode.remote-repositories
+#   게시자가 Open VSX 에 올리지 않음: 1yib.rust-bundle, 9beach.vscode-hanspell,
+#     alexisvt.flutter-snippets, circledev.glsl-canvas, dustypomerleau.rust-syntax,
+#     flutterando.flutter-coverage, fushiart.copywidget, jevakallio.vscode-live-frame,
+#     jflbr.jwt-decoder, luanpotter.dart-import, luisalvesmartins.markdown-code-to-png,
+#     peterhdd.dartgettersetter, raczzalan.webgl-glsl-editor,
+#     ricardo-emerson.dart-data-class-tools,
+#     ricardo-emerson.flutter-development-extensions-pack,
+#     ricardo-emerson.flutter-print, sergelamikhov.lcov-lang
 antigravity_extensions:
-  - 1yib.rust-bundle
-  - 9beach.vscode-hanspell
   - aaron-bond.better-comments
   - alefragnani.project-manager
-  - alexisvt.flutter-snippets
   - aykutsarac.jsoncrack-vscode
   - bierner.markdown-mermaid
   - bierner.markdown-preview-github-styles
@@ -12,18 +28,14 @@ antigravity_extensions:
   - christian-kohler.path-intellisense
   - chunsen.bracket-select
   - circlecodesolution.ccs-flutter-color
-  - circledev.glsl-canvas
   - dart-code.dart-code
   - dart-code.flutter
   - davidanson.vscode-markdownlint
   - donjayamanne.githistory
-  - dustypomerleau.rust-syntax
   - editorconfig.editorconfig
   - evgeniypeshkov.syntax-highlighter
   - felipecaputo.git-project-manager
-  - flutterando.flutter-coverage
   - formulahendry.code-runner
-  - fushiart.copywidget
   - gera2ld.markmap-vscode
   - github.github-vscode-theme
   - github.vscode-pull-request-github
@@ -32,11 +44,7 @@ antigravity_extensions:
   - hbenl.vscode-test-explorer
   - hzgood.dart-data-class-generator
   - ikbengeenrobot.ansible-variable-lookup
-  - jevakallio.vscode-live-frame
-  - jflbr.jwt-decoder
   - localizely.flutter-intl
-  - luanpotter.dart-import
-  - luisalvesmartins.markdown-code-to-png
   - mattiasbaake.vscode-snippets-for-ansible
   - mhutchie.git-graph
   - miquelddg.dart-barrel-file-generator
@@ -44,33 +52,21 @@ antigravity_extensions:
   - ms-ceintl.vscode-language-pack-ko
   - ms-python.debugpy
   - ms-python.python
-  - ms-python.vscode-pylance
-  - ms-vscode-remote.remote-containers
-  - ms-vscode-remote.remote-ssh
-  - ms-vscode-remote.remote-ssh-edit
   - ms-vscode.live-server
   - ms-vscode.makefile-tools
-  - ms-vscode.remote-explorer
-  - ms-vscode.remote-repositories
   - ms-vscode.test-adapter-converter
   - nash.awesome-flutter-snippets
   - oderwat.indent-rainbow
   - patbenatar.advanced-new-file
-  - peterhdd.dartgettersetter
   - peterschmalfeldt.explorer-exclude
   - pflannery.vscode-versionlens
   - pkief.material-icon-theme
-  - raczzalan.webgl-glsl-editor
   - redhat.ansible
   - redhat.vscode-yaml
-  - ricardo-emerson.dart-data-class-tools
-  - ricardo-emerson.flutter-development-extensions-pack
-  - ricardo-emerson.flutter-print
   - ritwickdey.liveserver
   - rust-lang.rust-analyzer
   - ryanluker.vscode-coverage-gutters
   - seatonjiang.gitmoji-vscode
-  - sergelamikhov.lcov-lang
   - shd101wyy.markdown-preview-enhanced
   - streetsidesoftware.code-spell-checker
   - tamasfe.even-better-toml
