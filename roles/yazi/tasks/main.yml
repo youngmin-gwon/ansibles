@@ -1,7 +1,7 @@
 ---
 - name: Ensure yazi in macOS
   ansible.builtin.include_tasks: macos.yml
-  when: ansible_os_family == "Darwin"
+  when: ansible_facts['os_family'] == "Darwin"
   tags: macos
 
 - name: Set yazi configuration in zsh
@@ -21,7 +21,7 @@
     mode: "0644"
     insertbefore: "^{{ custom_config_end_delimiter }}"
   become: false
-  when: ansible_env.SHELL | basename == "bash"
+  when: ansible_facts['env'].SHELL | basename == "bash"
   notify: Reload shell
   tags: unix
 

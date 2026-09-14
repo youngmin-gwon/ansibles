@@ -4,7 +4,7 @@
     name:
       - mosquitto
     state: present
-  when: ansible_os_family == "Darwin"
+  when: ansible_facts['os_family'] == "Darwin"
   become: false
   tags: macos
 
@@ -12,7 +12,7 @@
   community.general.homebrew_services:
     name: mosquitto
     state: present
-  when: ansible_os_family == "Darwin"
+  when: ansible_facts['os_family'] == "Darwin"
   tags: macos
 
 - name: Check if zigbee2mqtt directory exists

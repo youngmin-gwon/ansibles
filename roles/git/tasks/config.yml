@@ -56,7 +56,7 @@
     value: true
     scope: global
   become: false
-  when: ansible_os_family == "Darwin"
+  when: ansible_facts['os_family'] == "Darwin"
   tags: unix
 
 - name: Set diff.colorMoved

@@ -24,12 +24,12 @@
 
 - name: Determine Android CLI architecture URL
   ansible.builtin.set_fact:
-    android_cli_url: "https://dl.google.com/android/cli/latest/{{ 'darwin_arm64' if ansible_architecture == 'arm64' else 'darwin_x86_64' }}/android"
+    android_cli_url: "https://dl.google.com/android/cli/latest/{{ 'darwin_arm64' if ansible_facts['architecture'] == 'arm64' else 'darwin_x86_64' }}/android"
   tags: macos
 
 - name: Ensure ~/.local/bin exists
   ansible.builtin.file:
-    path: "{{ ansible_user_dir }}/.local/bin"
+    path: "{{ ansible_facts['user_dir'] }}/.local/bin"
     state: directory
     mode: "0755"
   tags: macos
@@ -47,7 +47,7 @@
 - name: Download Android CLI binary
   ansible.builtin.get_url:
     url: "{{ android_cli_url }}"
-    dest: "{{ ansible_user_dir }}/.local/bin/android"
+    dest: "{{ ansible_facts['user_dir'] }}/.local/bin/android"
     mode: "0755"
     force: false
   when: android_cli_which.rc != 0
@@ -55,7 +55,7 @@
 
 - name: Set Android CLI binary path
   ansible.builtin.set_fact:
-    android_cli_bin: "{{ android_cli_which.stdout | trim if android_cli_which.rc == 0 else ansible_user_dir + '/.local/bin/android' }}"
+    android_cli_bin: "{{ android_cli_which.stdout | trim if android_cli_which.rc == 0 else ansible_facts['user_dir'] + '/.local/bin/android' }}"
   tags: macos
 
 - name: Initialize Android CLI environment

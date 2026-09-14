@@ -1,15 +1,15 @@
 ---
 - name: Set OS-specific variables
   ansible.builtin.set_fact:
-    docker_host_env: "{{ os_config[ansible_system].docker_host_env }}"
-    zigbee2mqtt_directory: "{{ os_config[ansible_system].common_directory }}/zigbee2mqtt"
-    mosquitto_directory: "{{ os_config[ansible_system].common_directory }}/mosquitto"
-    become_enabled: "{{ os_config[ansible_system].become_enabled }}"
+    docker_host_env: "{{ os_config[ansible_facts['system']].docker_host_env }}"
+    zigbee2mqtt_directory: "{{ os_config[ansible_facts['system']].common_directory }}/zigbee2mqtt"
+    mosquitto_directory: "{{ os_config[ansible_facts['system']].common_directory }}/mosquitto"
+    become_enabled: "{{ os_config[ansible_facts['system']].become_enabled }}"
   vars:
     os_config:
       Darwin:
-        docker_host_env: "unix:///Users/{{ ansible_user_id }}/.colima/default/docker.sock"
-        common_directory: "{{ ansible_user_dir }}/Library/Application Support"
+        docker_host_env: "unix:///Users/{{ ansible_facts['user_id'] }}/.colima/default/docker.sock"
+        common_directory: "{{ ansible_facts['user_dir'] }}/Library/Application Support"
         become_enabled: false
       Linux:
         docker_host_env: "unix:///var/run/docker.sock"

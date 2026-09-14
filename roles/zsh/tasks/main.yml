@@ -1,7 +1,7 @@
 ---
 - name: Ensure zsh on macOS
   ansible.builtin.include_tasks: macos/install.yml
-  when: ansible_system == "Darwin"
+  when: ansible_facts['system'] == "Darwin"
   tags: macos
 
 - name: Ensure zsh on Debian-based Linux
@@ -99,7 +99,7 @@
     mode: "0644"
   become: false
   when:
-    - ansible_os_family == "Darwin"
+    - ansible_facts['os_family'] == "Darwin"
   tags: macos
 
 - name: Reload shell

@@ -117,5 +117,5 @@
   notify: Reload shell
   when:
     - ansible_facts['pkg_mgr'] == "homebrew" # Ensures Homebrew is the package manager
-    - ansible_os_family == "Darwin"
+    - ansible_facts['os_family'] == "Darwin"
   tags: macos

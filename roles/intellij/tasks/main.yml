@@ -1,7 +1,7 @@
 ---
 - name: Ensure IntelliJ CE in macOS
   ansible.builtin.include_tasks: macos.yml
-  when: ansible_os_family == "Darwin"
+  when: ansible_facts['os_family'] == "Darwin"
   tags: macos
 
 - name: Install IntelliJ plugins

@@ -5,7 +5,7 @@
   become: false
   changed_when: false
   failed_when: false
-  when: ansible_os_family == "Darwin"
+  when: ansible_facts['os_family'] == "Darwin"
   tags: macos
 
 - name: Check if xcodes CLI is installed
@@ -14,7 +14,7 @@
   become: false
   changed_when: false
   failed_when: false
-  when: ansible_os_family == "Darwin"
+  when: ansible_facts['os_family'] == "Darwin"
   tags: macos
 
 - name: Ensure xcodes CLI is installed
@@ -26,7 +26,7 @@
     '✔︎' in brew_xcodes_install.stdout
   become: false
   when:
-    - ansible_os_family == "Darwin"
+    - ansible_facts['os_family'] == "Darwin"
     - xcodes_check.rc != 0
   tags: macos
 
@@ -37,7 +37,7 @@
     file_type: directory
   register: found_xcode_apps
   become: false
-  when: ansible_os_family == "Darwin"
+  when: ansible_facts['os_family'] == "Darwin"
   tags: macos
 
 - name: Install Xcode via App Store (mas) if not found
@@ -46,7 +46,7 @@
     state: present
   become: false
   when:
-    - ansible_os_family == "Darwin"
+    - ansible_facts['os_family'] == "Darwin"
     - found_xcode_apps.matched == 0
   tags: macos
 
@@ -54,7 +54,7 @@
   ansible.builtin.set_fact:
     latest_xcode_path: "{{ found_xcode_apps.files | map(attribute='path') | list | sort | last }}"
   when:
-    - ansible_os_family == "Darwin"
+    - ansible_facts['os_family'] == "Darwin"
     - found_xcode_apps.matched > 0
   tags: macos
 
@@ -62,7 +62,7 @@
   ansible.builtin.set_fact:
     latest_xcode_path: "/Applications/Xcode.app"
   when:
-    - ansible_os_family == "Darwin"
+    - ansible_facts['os_family'] == "Darwin"
     - found_xcode_apps.matched == 0
   tags: macos
 
@@ -70,7 +70,7 @@
   ansible.builtin.command: "xcode-select -s {{ latest_xcode_path }}/Contents/Developer"
   become: true
   when:
-    - ansible_os_family == "Darwin"
+    - ansible_facts['os_family'] == "Darwin"
     - current_xcode_select_path.stdout | default('') != (latest_xcode_path ~ '/Contents/Developer')
   register: xcode_select_switch
   changed_when: xcode_select_switch.rc == 0
@@ -78,7 +78,7 @@
 
 - name: Ensure Xcode license is accepted
   ansible.builtin.command: xcodebuild -license accept
-  when: ansible_os_family == "Darwin"
+  when: ansible_facts['os_family'] == "Darwin"
   changed_when: false
   become: true
   tags: privileged
@@ -88,14 +88,14 @@
     path: "{{ item }}"
     state: directory
     mode: "0755"
-    owner: "{{ ansible_user_id }}"
-    group: "{{ ansible_user_gid }}"
+    owner: "{{ ansible_facts['user_id'] }}"
+    group: "{{ ansible_facts['user_gid'] }}"
   loop:
     - "{{ xcode_userdata_directory }}"
     - "{{ xcode_userdata_directory }}/KeyBindings"
     - "{{ xcode_userdata_directory }}/FontAndColorThemes"
   become: false
-  when: ansible_os_family == "Darwin"
+  when: ansible_facts['os_family'] == "Darwin"
   tags: macos
 
 - name: Ensure Swift tooling is installed
@@ -106,7 +106,7 @@
     'Poured' in brew_formula_install.stdout or
     '✔︎' in brew_formula_install.stdout
   become: false
-  when: ansible_os_family == "Darwin"
+  when: ansible_facts['os_family'] == "Darwin"
   tags: macos
 
 - name: Ensure JetBrainsMono Nerd Font Mono is installed
@@ -117,7 +117,7 @@
     'Downloading' in brew_cask_install.stdout or
     'Success' in brew_cask_install.stdout
   become: false
-  when: ansible_os_family == "Darwin"
+  when: ansible_facts['os_family'] == "Darwin"
   tags: macos
 
 - name: Link static Xcode config files
@@ -140,7 +140,7 @@
     - src: "{{ role_path }}/files/.swiftformat"
       dest: "{{ home_path }}/.swiftformat"
   become: false
-  when: ansible_os_family == "Darwin"
+  when: ansible_facts['os_family'] == "Darwin"
   tags: macos
 
 - name: Set Xcode preferences
@@ -168,7 +168,7 @@
       type: int
       value: "1"
   become: false
-  when: ansible_os_family == "Darwin"
+  when: ansible_facts['os_family'] == "Darwin"
   tags: macos
 
 - name: Set Xcode new project template options
@@ -182,5 +182,5 @@
     testingSystem "Swift Testing"
   become: false
   changed_when: false
-  when: ansible_os_family == "Darwin"
+  when: ansible_facts['os_family'] == "Darwin"
   tags: macos

@@ -1,14 +1,14 @@
 ---
 - name: Set OS-specific variables
   ansible.builtin.set_fact:
-    docker_host_env: "{{ os_config[ansible_system].docker_host_env }}"
-    kavita_directory: "{{ os_config[ansible_system].kavita_directory }}"
-    become_enabled: "{{ os_config[ansible_system].become_enabled }}"
+    docker_host_env: "{{ os_config[ansible_facts['system']].docker_host_env }}"
+    kavita_directory: "{{ os_config[ansible_facts['system']].kavita_directory }}"
+    become_enabled: "{{ os_config[ansible_facts['system']].become_enabled }}"
   vars:
     os_config:
       Darwin:
-        docker_host_env: "unix:///Users/{{ ansible_user_id }}/.colima/default/docker.sock"
-        kavita_directory: "{{ ansible_user_dir }}/Library/Application Support/Kavita"
+        docker_host_env: "unix:///Users/{{ ansible_facts['user_id'] }}/.colima/default/docker.sock"
+        kavita_directory: "{{ ansible_facts['user_dir'] }}/Library/Application Support/Kavita"
         become_enabled: false
       Linux:
         docker_host_env: "unix:///var/run/docker.sock"

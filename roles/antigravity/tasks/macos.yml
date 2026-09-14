@@ -23,7 +23,7 @@
     force: true
     follow: false
   become: false
-  when: ansible_os_family == "Darwin"
+  when: ansible_facts['os_family'] == "Darwin"
   tags: macos
 
 - name: Link keybindings from role files to local destination
@@ -35,7 +35,7 @@
     force: true
     follow: false
   become: false
-  when: ansible_os_family == "Darwin"
+  when: ansible_facts['os_family'] == "Darwin"
   tags: macos
 
 - name: Link snippets from role files to local destination
@@ -47,5 +47,5 @@
     force: true
     follow: false
   become: false
-  when: ansible_os_family == "Darwin"
+  when: ansible_facts['os_family'] == "Darwin"
   tags: macos

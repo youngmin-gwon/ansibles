@@ -1,7 +1,7 @@
 ---
 - name: Ensure WezTerm in macOS
   ansible.builtin.include_tasks: macos.yml
-  when: ansible_os_family == "Darwin"
+  when: ansible_facts['os_family'] == "Darwin"
   tags: macos
 
 - name: Ensure destination directory exists

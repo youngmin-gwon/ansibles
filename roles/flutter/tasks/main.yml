@@ -4,8 +4,8 @@
   args:
     creates: /Library/Apple/usr/libexec/oah/libRosettaRuntime
   when:
-    - ansible_os_family == "Darwin"
-    - ansible_architecture == "arm64"
+    - ansible_facts['os_family'] == "Darwin"
+    - ansible_facts['architecture'] == "arm64"
   register: rosetta_install
   changed_when: rosetta_install.rc == 0
   become: false

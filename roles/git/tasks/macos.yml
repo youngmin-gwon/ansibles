@@ -6,5 +6,5 @@
       - git-lfs
     state: present
   become: false
-  when: ansible_os_family == "Darwin"
+  when: ansible_facts['os_family'] == "Darwin"
   tags: macos

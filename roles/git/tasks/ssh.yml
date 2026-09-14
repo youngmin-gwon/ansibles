@@ -26,7 +26,7 @@
 
 - name: Configure SSH for GitHub
   ansible.builtin.blockinfile:
-    path: "{{ ansible_env.HOME }}/.ssh/config"
+    path: "{{ ansible_facts['env'].HOME }}/.ssh/config"
     create: yes
     mode: "0600"
     block: |
