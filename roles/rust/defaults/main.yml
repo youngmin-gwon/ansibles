@@ -1,0 +1,5 @@
+---
+# brew --prefix rustup 의 bin. Homebrew 의 rustup formula 는 rustc·cargo 프록시를
+# 여기에 두며, brew info rustup 의 caveats 가 이 경로를 PATH 에 넣으라고 안내한다.
+# 레포의 다른 역할들도 /opt/homebrew 를 그대로 적는다.
+rust_bin_directory: /opt/homebrew/opt/rustup/bin

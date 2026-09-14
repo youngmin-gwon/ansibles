@@ -1,39 +1,41 @@
 ---
-- name: Check if Rust is installed
-  ansible.builtin.command: rustc --version
-  register: rust_check
-  changed_when: false
-  failed_when: false
-  ignore_errors: true
-  tags: unix
-
-# Install rustup using Homebrew if Rust is not installed
-- name: Install rustup
+# Homebrew 의 rustup 은 rustc·cargo 를 $(brew --prefix rustup)/bin 에 둔다.
+# rustup-init 으로 깔았을 때의 ~/.cargo/bin 이 아니다.
+#
+# 예전 코드는 ~/.cargo/bin/rustc 를 기준으로 삼았는데 이 설치 방식에서 그 경로는 아예
+# 생기지 않는다. 그래서 다음이 매 실행 되풀이됐다.
+#
+#   creates 가 절대 맞지 않음     -> rustup default stable 을 매번 실행
+#   없는 디렉터리를 PATH 에 추가  -> 셸에서 여전히 rustc 를 못 찾음
+#   rustc --version 실패          -> 다시 미설치로 판정, 처음으로
+#
+# 설치는 "성공"하는데 목적은 한 번도 달성되지 않는 순환이었다.
+- name: Ensure rustup is installed
   community.general.homebrew:
     name: rustup
     state: present
   become: false
-  when: rust_check.rc != 0
   tags: macos
 
-# rustup-init 은 더 이상 없다. Homebrew 의 rustup formula(1.29.0)가 까는 바이너리는
-# rustup·cargo·rustdoc·rls 뿐이고, 툴체인 설치는 rustup 서브커맨드로 한다.
-# 예전 formula 이름이 rustup-init 이던 시절의 잔재였다.
-- name: Install Rust toolchain using rustup
-  ansible.builtin.command: rustup default stable
-  args:
-    creates: "{{ home_path }}/.cargo/bin/rustc"
-  when: rust_check.rc != 0
-  register: rustup_default
-  changed_when: rustup_default.rc == 0
+# 이미 지정돼 있으면 "stable-... unchanged - rustc x.y.z" 를 찍고, 실제로 설치·갱신이
+# 일어나면 그 자리에 installed/updated 가 온다. 종료 코드는 어느 쪽이든 0 이라
+# stdout 으로만 구분할 수 있다.
+- name: Ensure the stable Rust toolchain is the default
+  ansible.builtin.command: "{{ rust_bin_directory }}/rustup default stable"
+  register: rust_default_toolchain
+  changed_when: "'unchanged' not in rust_default_toolchain.stdout"
   become: false
   tags: unix
 
-# Ensure the environment variables are set for Rust
-- name: Ensure Cargo bin directory is in PATH
+# rust_bin_directory 에는 rustc·cargo 자체가, ~/.cargo/bin 에는 `cargo install` 이
+# 설치하는 바이너리가 놓인다. 후자는 아직 없을 수 있지만 없는 디렉터리가 PATH 에 있어도
+# 해롭지 않고, 처음 cargo install 을 한 순간부터 바로 동작한다.
+- name: Ensure the Rust toolchain is on PATH
   ansible.builtin.blockinfile:
     path: "{{ home_path }}/{{ item }}"
-    block: 'export PATH="$HOME/.cargo/bin:$PATH"'
+    block: |
+      export PATH="{{ rust_bin_directory }}:$PATH"
+      export PATH="$HOME/.cargo/bin:$PATH"
     insertbefore: "^{{ custom_config_end_delimiter }}"
     state: present
     marker: "# --- {mark} rust cargo ---"
