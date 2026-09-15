@@ -1,40 +1,40 @@
 ---
-- name: Ensure target options directory exists for {{ current_android_studio_dir.path }}
+- name: Ensure target options directory exists for {{ current_android_studio_dir }}
   ansible.builtin.file:
-    path: "{{ current_android_studio_dir.path }}/{{ common_options_subdir }}"
+    path: "{{ current_android_studio_dir }}/{{ common_options_subdir }}"
     state: directory
     mode: "0755" # 적절한 권한 설정
     owner: "{{ ansible_facts['user_id'] }}" # 현재 사용자 소유로 설정 (macOS 환경에서 중요)
     group: "{{ ansible_facts['user_gid'] }}"
-  when: current_android_studio_dir.path is defined
+  when: current_android_studio_dir is defined
   tags: unix
 
-- name: Ensure target plugins directory exists for {{ current_android_studio_dir.path }}
+- name: Ensure target plugins directory exists for {{ current_android_studio_dir }}
   ansible.builtin.file:
-    path: "{{ current_android_studio_dir.path }}/{{ common_plugins_subdir }}"
+    path: "{{ current_android_studio_dir }}/{{ common_plugins_subdir }}"
     state: directory
     mode: "0755"
     owner: "{{ ansible_facts['user_id'] }}"
     group: "{{ ansible_facts['user_gid'] }}"
-  when: current_android_studio_dir.path is defined
+  when: current_android_studio_dir is defined
   tags: unix
 
 - name: Ensure target options/mac directory exists for macOS
   ansible.builtin.file:
-    path: "{{ current_android_studio_dir.path }}/{{ common_options_subdir }}/mac"
+    path: "{{ current_android_studio_dir }}/{{ common_options_subdir }}/mac"
     state: directory
     mode: "0755"
     owner: "{{ ansible_facts['user_id'] }}"
     group: "{{ ansible_facts['user_gid'] }}"
   when:
-    - current_android_studio_dir.path is defined
+    - current_android_studio_dir is defined
     - ansible_facts['os_family'] == "Darwin"
   tags: unix
 
 - name: Link static Android Studio option files
   ansible.builtin.file:
     src: "{{ item.path }}"
-    dest: "{{ current_android_studio_dir.path }}/{{ common_options_subdir }}/{{ item.path | basename }}"
+    dest: "{{ current_android_studio_dir }}/{{ common_options_subdir }}/{{ item.path | basename }}"
     state: link
     force: yes
   loop: "{{ static_config_files_options.files }}"
@@ -47,7 +47,7 @@
 - name: Link macOS specific keymap manager config
   ansible.builtin.file:
     src: "{{ role_path }}/files/options/mac/keymap.xml"
-    dest: "{{ current_android_studio_dir.path }}/{{ common_options_subdir }}/mac/keymap.xml"
+    dest: "{{ current_android_studio_dir }}/{{ common_options_subdir }}/mac/keymap.xml"
     state: link
     force: yes
   when: ansible_facts['os_family'] == "Darwin"
@@ -56,14 +56,14 @@
 - name: Create or update dynamic Android Studio config file (android.sdk.path.xml)
   ansible.builtin.template:
     src: "options/android.sdk.path.xml.j2"
-    dest: "{{ current_android_studio_dir.path }}/{{ common_options_subdir }}/android.sdk.path.xml"
+    dest: "{{ current_android_studio_dir }}/{{ common_options_subdir }}/android.sdk.path.xml"
     mode: "0644"
   when: android_sdk_root is defined
   tags: unix
 
 - name: Check if plugins are installed
   ansible.builtin.stat:
-    path: "{{ current_android_studio_dir.path }}/{{ common_plugins_subdir }}/{{ item.key }}"
+    path: "{{ current_android_studio_dir }}/{{ common_plugins_subdir }}/{{ item.key }}"
   register: plugin_stat
   loop: "{{ android_plugins | dict2items }}"
   loop_control:
@@ -88,9 +88,9 @@
 - name: Unzip the plugin if not already extracted
   ansible.builtin.unarchive:
     src: "/tmp/{{ item.item.key }}.zip"
-    dest: "{{ current_android_studio_dir.path }}/{{ common_plugins_subdir }}"
+    dest: "{{ current_android_studio_dir }}/{{ common_plugins_subdir }}"
     remote_src: yes
-    creates: "{{ current_android_studio_dir.path }}/{{ common_plugins_subdir }}/{{ item.item.key }}"
+    creates: "{{ current_android_studio_dir }}/{{ common_plugins_subdir }}/{{ item.item.key }}"
   when: not item.stat.exists and item.item.key is not match(".*\.jar$")
   loop: "{{ plugin_stat.results }}"
   loop_control:
@@ -101,7 +101,7 @@
 - name: Move the plugin directly if it is a .jar file
   ansible.builtin.copy:
     src: "/tmp/{{ item.item.key }}.zip"
-    dest: "{{ current_android_studio_dir.path }}/{{ common_plugins_subdir }}/{{ item.item.key }}"
+    dest: "{{ current_android_studio_dir }}/{{ common_plugins_subdir }}/{{ item.item.key }}"
     mode: "0644"
   when: not item.stat.exists and item.item.key is match(".*\.jar$")
   loop: "{{ plugin_stat.results }}"

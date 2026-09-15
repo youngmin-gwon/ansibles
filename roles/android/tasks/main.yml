@@ -21,13 +21,50 @@
   when: ansible_facts['os_family'] == "Darwin"
   tags: macos
 
-- name: Find Android Studio installation directories
+# JetBrains IDE 는 자기 설정 디렉터리 이름을 product-info.json 의 dataDirectoryName 에
+# 적어 둔다. 예전에는 Google 폴더 아래 AndroidStudio* 를 전부 찾아 똑같이 설정했는데,
+# 그건 두 방향으로 틀렸다.
+#
+#   IDE 는 업그레이드할 때 새 디렉터리를 만들고 옛 디렉터리는 다시 읽지 않는다. 그래서
+#   설치된 앱이 하나뿐인데도 남아 있던 2026.1.3 과 2026.1.4 에까지 매 실행 옵션 링크
+#   19개와 플러그인 검사 8개를 되풀이했다. 아무도 읽지 않는 디렉터리에.
+#
+#   새 기계에는 그 디렉터리가 아직 없다. find 가 아무것도 못 찾으니 loop 가 비고,
+#   Android Studio 설정이 통째로 건너뛰어졌다.
+#
+# 앱이 직접 알려주는 이름을 쓰면 둘 다 사라진다.
+- name: Find installed Android Studio applications
   ansible.builtin.find:
-    paths: "{{ android_studio_base_path }}"
+    paths: /Applications
     file_type: directory
-    recurse: yes
-    patterns: "AndroidStudio*"
-  register: android_studio_dirs
+    patterns: "Android Studio*.app"
+  register: android_studio_apps
+  become: false
+  tags: unix
+
+- name: Read the product info of each installed application
+  ansible.builtin.slurp:
+    src: "{{ item.path }}/Contents/Resources/product-info.json"
+  loop: "{{ android_studio_apps.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  register: android_studio_product_info
+  become: false
+  tags: unix
+
+- name: Collect the config directory names the applications declare
+  ansible.builtin.set_fact:
+    android_studio_data_directory_names: >-
+      {{ android_studio_product_info.results
+         | map(attribute='content') | map('b64decode') | map('from_json')
+         | map(attribute='dataDirectoryName') | list }}
+  tags: unix
+
+- name: Resolve the declared names to full config directory paths
+  ansible.builtin.set_fact:
+    android_studio_config_directories: >-
+      {{ [android_studio_base_path] | product(android_studio_data_directory_names)
+         | map('join', '/') | list }}
   tags: unix
 
 - name: Set common Android Studio options directory
@@ -48,12 +85,10 @@
 
 - name: Process Android Studio configuration for each installation
   ansible.builtin.include_tasks: configure_each_instance.yml
-  loop: "{{ android_studio_dirs.files | default([]) }}"
+  loop: "{{ android_studio_config_directories }}"
   loop_control:
     loop_var: current_android_studio_dir # 중요: 이 변수로 하위 태스크에 전달됩니다.
-    label: "Including tasks for {{ current_android_studio_dir.path }}"
-  when:
-    - android_studio_dirs.files is defined and android_studio_dirs.files | length > 0
+    label: "Including tasks for {{ current_android_studio_dir }}"
   tags: unix
 
 - name: Ensure ideavim config directory
