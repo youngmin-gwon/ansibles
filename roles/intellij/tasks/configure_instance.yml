@@ -1,0 +1,224 @@
+---
+- name: Resolve the paths and build number of this installation
+  ansible.builtin.set_fact:
+    jetbrains_dir: "{{ jetbrains_config_base_path }}/{{ jetbrains_product.dataDirectoryName }}"
+    jetbrains_build: "{{ jetbrains_product.productCode }}-{{ jetbrains_product.buildNumber.split('.')[:3] | join('.') }}"
+    jetbrains_plugins_to_install: []
+    jetbrains_plugin_downloads: []
+  tags: unix
+
+- name: Ensure the configuration directories exist
+  ansible.builtin.file:
+    path: "{{ jetbrains_dir }}/{{ item }}"
+    state: directory
+    mode: "0755"
+    owner: "{{ ansible_facts['user_id'] }}"
+    group: "{{ ansible_facts['user_gid'] }}"
+  loop:
+    - options
+    - options/mac
+    - plugins
+    - keymaps
+  become: false
+  tags: unix
+
+- name: Find the option files to link
+  ansible.builtin.find:
+    paths: "{{ jetbrains_option_files_directory }}"
+    file_type: file
+    recurse: false
+    excludes: "{{ jetbrains_option_files_excludes | default(omit) }}"
+  register: jetbrains_option_files
+  when: jetbrains_option_files_directory | default('') | length > 0
+  become: false
+  tags: unix
+
+- name: Link the option files
+  ansible.builtin.file:
+    src: "{{ item.path }}"
+    dest: "{{ jetbrains_dir }}/options/{{ item.path | basename }}"
+    state: link
+    force: true
+    follow: false
+  loop: "{{ jetbrains_option_files.files | default([]) }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  become: false
+  tags: unix
+
+# 원본 이름과 놓일 이름이 다른 파일들. theme.xml -> options/colors.scheme.xml 처럼.
+- name: Link the explicitly placed configuration files
+  ansible.builtin.file:
+    src: "{{ item.src }}"
+    dest: "{{ jetbrains_dir }}/{{ item.dest }}"
+    state: link
+    force: true
+    follow: false
+  loop: "{{ jetbrains_linked_files | default([]) }}"
+  loop_control:
+    label: "{{ item.dest }}"
+  become: false
+  tags: unix
+
+# 설치된 플러그인은 디렉터리 이름이 아니라 플러그인 자신의 id 로 식별한다. 디렉터리
+# 이름은 배포 zip 이 정하고 대소문자도 제각각이라(설정에 IdeaVim 이라 적혀 있어도 실제로
+# 풀리는 이름은 IdeaVIM 이다) 기준으로 삼을 수 없다. plugin.xml 은 <id> 와 <version> 을
+# 함께 갖고 있으니 그 둘을 읽어 맞춘다. 덕분에 설정에는 마켓플레이스 id 만 적으면 된다.
+- name: Read the id and version of every installed plugin
+  ansible.builtin.shell: |
+    set -u
+    set -o pipefail
+    plugins='{{ jetbrains_dir }}/plugins'
+    [ -d "$plugins" ] || exit 0
+    for entry in "$plugins"/*; do
+      [ -e "$entry" ] || continue
+      if [ -f "$entry" ]; then set -- "$entry"; else set -- "$entry"/lib/*.jar; fi
+      for jar in "$@"; do
+        [ -f "$jar" ] || continue
+        # <id> 는 4자+5자, <version> 은 9자+10자. tr 로 한 줄로 만든 뒤 첫 항목만 꺼낸다.
+        xml=$(unzip -p "$jar" META-INF/plugin.xml 2>/dev/null | tr -d '\n') || xml=''
+        [ -n "$xml" ] || continue
+        id=$(printf '%s' "$xml" | awk 'match($0, /<id>[^<]*<\/id>/) { print substr($0, RSTART + 4, RLENGTH - 9) }')
+        # <id> 는 생략할 수 있고, 그러면 <name> 이 곧 플러그인 id 다. Key Promoter X 가
+        # 그 경우이고 마켓플레이스에도 그 이름 그대로 올라가 있다.
+        [ -n "$id" ] || id=$(printf '%s' "$xml" | awk 'match($0, /<name>[^<]*<\/name>/) { print substr($0, RSTART + 6, RLENGTH - 13) }')
+        version=$(printf '%s' "$xml" | awk 'match($0, /<version>[^<]*<\/version>/) { print substr($0, RSTART + 9, RLENGTH - 19) }')
+        if [ -n "$id" ] && [ -n "$version" ]; then
+          printf '{"id":"%s","version":"%s","path":"%s"}\n' "$id" "$version" "$entry"
+          break
+        fi
+      done
+    done
+    exit 0
+  args:
+    executable: /bin/bash
+  register: jetbrains_plugin_scan
+  changed_when: false
+  become: false
+  tags: unix
+
+- name: Index the installed plugins by id
+  ansible.builtin.set_fact:
+    jetbrains_installed_versions: "{{ scan | items2dict(key_name='id', value_name='version') }}"
+    jetbrains_installed_paths: "{{ scan | items2dict(key_name='id', value_name='path') }}"
+  vars:
+    scan: "{{ jetbrains_plugin_scan.stdout_lines | map('from_json') | list }}"
+  tags: unix
+
+# 마켓플레이스에 현재 IDE 빌드를 주고 호환되는 최신 빌드를 물어본다. updateId 를 직접
+# 박아 두면 IDE 가 올라갈 때마다 호환 범위를 벗어난다.
+- name: Resolve the plugin builds compatible with this IDE
+  ansible.builtin.uri:
+    url: https://plugins.jetbrains.com/api/search/compatibleUpdates
+    method: POST
+    body_format: json
+    body:
+      build: "{{ jetbrains_build }}"
+      pluginXMLIds: "{{ jetbrains_plugins }}"
+  register: jetbrains_plugin_compatible
+  changed_when: false
+  when: jetbrains_plugins | default([]) | length > 0
+  become: false
+  tags: unix
+
+- name: Fail if the marketplace has no compatible build for some plugin
+  ansible.builtin.assert:
+    that:
+      - (jetbrains_plugin_compatible.json | map(attribute='pluginXmlId') | list | sort) == (jetbrains_plugins | sort)
+    fail_msg: >-
+      {{ jetbrains_build }} 와 호환되는 빌드가 없는 플러그인:
+      {{ jetbrains_plugins
+         | difference(jetbrains_plugin_compatible.json | map(attribute='pluginXmlId') | list) }}
+  when: jetbrains_plugins | default([]) | length > 0
+  tags: unix
+
+- name: Work out which plugins need installing or updating
+  ansible.builtin.set_fact:
+    jetbrains_plugins_to_install: >-
+      {{ jetbrains_plugins_to_install
+         + ([item] if (jetbrains_installed_versions[item.pluginXmlId] | default('')) != item.version else []) }}
+  loop: "{{ jetbrains_plugin_compatible.json | default([]) }}"
+  loop_control:
+    label: "{{ item.pluginXmlId }}"
+  tags: unix
+
+# 배포물이 zip 인지 단일 jar 인지는 마켓플레이스가 알려준다. 받을 것이 있을 때만 묻는다.
+- name: Look up the artifact of each build to install
+  ansible.builtin.uri:
+    url: "https://plugins.jetbrains.com/api/updates/{{ item.id }}"
+  loop: "{{ jetbrains_plugins_to_install }}"
+  loop_control:
+    label: "{{ item.pluginXmlId }} {{ item.version }}"
+  register: jetbrains_plugin_artifacts
+  changed_when: false
+  become: false
+  tags: unix
+
+- name: Describe each download
+  ansible.builtin.set_fact:
+    jetbrains_plugin_downloads: >-
+      {{ jetbrains_plugin_downloads | default([]) + [{
+           'id': item.item.pluginXmlId,
+           'update_id': item.item.id,
+           'version': item.item.version,
+           'is_jar': item.json.file.endswith('.jar'),
+           'installed_path': jetbrains_installed_paths[item.item.pluginXmlId] | default('')}] }}
+  loop: "{{ jetbrains_plugin_artifacts.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item.pluginXmlId }}"
+  tags: unix
+
+- name: Download the compatible plugin builds
+  ansible.builtin.get_url:
+    url: "https://plugins.jetbrains.com/plugin/download?rel=true&updateId={{ item.update_id }}"
+    dest: "/tmp/jetbrains-plugin-{{ item.update_id }}"
+    mode: "0644"
+  loop: "{{ jetbrains_plugin_downloads | default([]) }}"
+  loop_control:
+    label: "{{ item.id }} {{ item.version }}"
+  become: false
+  tags: unix
+
+# 갱신일 때 옛 빌드가 남으면 IDE 가 두 버전을 한꺼번에 읽는다. 먼저 치운다.
+- name: Remove the superseded plugin
+  ansible.builtin.file:
+    path: "{{ item.installed_path }}"
+    state: absent
+  loop: "{{ jetbrains_plugin_downloads | default([]) | rejectattr('installed_path', 'equalto', '') | list }}"
+  loop_control:
+    label: "{{ item.id }}"
+  become: false
+  tags: unix
+
+- name: Unpack the directory-shaped plugins
+  ansible.builtin.unarchive:
+    src: "/tmp/jetbrains-plugin-{{ item.update_id }}"
+    dest: "{{ jetbrains_dir }}/plugins"
+    remote_src: true
+  loop: "{{ jetbrains_plugin_downloads | default([]) | rejectattr('is_jar') | list }}"
+  loop_control:
+    label: "{{ item.id }} {{ item.version }}"
+  become: false
+  tags: unix
+
+- name: Put the single-jar plugins in place
+  ansible.builtin.copy:
+    src: "/tmp/jetbrains-plugin-{{ item.update_id }}"
+    dest: "{{ jetbrains_dir }}/plugins/{{ item.id }}.jar"
+    mode: "0644"
+    remote_src: true
+  loop: "{{ jetbrains_plugin_downloads | default([]) | selectattr('is_jar') | list }}"
+  loop_control:
+    label: "{{ item.id }} {{ item.version }}"
+  become: false
+  tags: unix
+
+- name: Clean up the downloaded plugin archives
+  ansible.builtin.file:
+    path: "/tmp/jetbrains-plugin-{{ item.update_id }}"
+    state: absent
+  loop: "{{ jetbrains_plugin_downloads | default([]) }}"
+  loop_control:
+    label: "{{ item.id }}"
+  become: false
+  tags: unix

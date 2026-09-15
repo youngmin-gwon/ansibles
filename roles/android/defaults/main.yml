@@ -1,23 +1,27 @@
 ---
-# 키는 plugins/ 아래에 놓이는 이름, 값은 JetBrains 마켓플레이스의 XML id 다.
+# 마켓플레이스의 XML id 목록.
 #
-# 예전에는 값이 updateId 를 박은 다운로드 URL 이었다. updateId 는 특정 빌드 하나를
-# 가리키므로 IDE 가 올라가면 호환 범위를 벗어난다 — CodeGlancePro 와 keymap-xcode 는
-# 261.* 에 묶여 있었는데 지금 IDE 는 262 다. 게다가 설치 가드가 "디렉터리가 있는가"
-# 뿐이라 한 번 깔리고 나면 영영 손대지 않았고, 결국 Android Studio 를 열어 손으로
-# 업데이트해야 했다. 이제 xmlId 로 조회해 현재 IDE 빌드와 호환되는 최신 빌드를 받는다.
+# 예전에는 플러그인마다 updateId 를 박은 다운로드 URL 을 적어 뒀다. updateId 는 특정
+# 빌드 하나를 가리키므로 IDE 가 올라가면 호환 범위를 벗어난다 — CodeGlancePro 와
+# keymap-xcode 는 261.* 에 묶여 있었는데 IDE 는 262 였다. 게다가 설치 가드가
+# "디렉터리가 있는가" 뿐이라 한 번 깔리면 영영 손대지 않았고, 결국 Android Studio 를
+# 열어 손으로 업데이트해야 했다.
 #
-# github-theme.jar 는 실제로 깔려 있던 것과 URL 이 가리키던 것이 서로 다른 플러그인이
-# 었다. 쓰고 있던 쪽(iyashpal 의 Github Themes)으로 맞춘다.
+# 디스크에 풀리는 디렉터리 이름은 적지 않는다. 그 이름은 배포 zip 이 정하고 대소문자도
+# 제각각이라(IdeaVim 이라 적어도 실제로는 IdeaVIM 으로 풀린다) 기준이 되지 못한다.
+# 설치 여부는 plugin.xml 의 <id> 로 가린다.
+#
+# github-theme 는 예전 URL 이 가리키던 것(club.nutsoft.Github3Theme)과 실제로 깔려
+# 있던 것이 서로 다른 플러그인이었다. 쓰고 있던 쪽으로 맞춘다.
 android_plugins:
-  IdeaVIM: IdeaVIM
-  github-theme.jar: com.github.iyashpal.intellijgithubthemes
-  Indent Rainbow: indent-rainbow.indent-rainbow
-  CodeGlancePro: com.nasller.CodeGlancePro
-  Key Promoter X: Key Promoter X
-  Atom Material Icons: com.mallowigi
-  pojo2json: ink.organics.pojo2json
-  keymap-xcode: com.intellij.plugins.xcodekeymap
+  - IdeaVIM
+  - com.github.iyashpal.intellijgithubthemes
+  - indent-rainbow.indent-rainbow
+  - com.nasller.CodeGlancePro
+  - Key Promoter X
+  - com.mallowigi
+  - ink.organics.pojo2json
+  - com.intellij.plugins.xcodekeymap
 
 # id 는 `android sdk list` 가 찍는 표기와 정확히 같아야 한다. 그 목록은 '/' 로 구분한다.
 # sdkmanager 시절의 ';' 표기도 sdk install 은 받아주지만, 목록과 대조가 안 돼서 이미

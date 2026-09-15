@@ -1,16 +1,36 @@
 ---
-intellij_plugins:
-  IdeaVim: "https://plugins.jetbrains.com/plugin/download?rel=true&updateId=704953"
-  keymap-vscode: "https://plugins.jetbrains.com/plugin/download?rel=true&updateId=630060"
-  flutter-intellij: "https://plugins.jetbrains.com/plugin/download?rel=true&updateId=643313"
-  dart: "https://plugins.jetbrains.com/plugin/download?rel=true&updateId=697104"
-  android: "https://plugins.jetbrains.com/plugin/download?rel=true&updateId=700114"
-  github-theme.jar: "https://plugins.jetbrains.com/plugin/download?rel=true&updateId=686085"
-  intellij-rainbow-brackets: "https://plugins.jetbrains.com/plugin/download?rel=true&updateId=689210"
-  Indent Rainbow: "https://plugins.jetbrains.com/plugin/download?rel=true&updateId=370912"
-  CodeGlancePro: "https://plugins.jetbrains.com/plugin/download?rel=true&updateId=694222"
-  Key Promoter X: "https://plugins.jetbrains.com/plugin/download?rel=true&updateId=633158"
-  Atom Material Icons: "https://plugins.jetbrains.com/plugin/download?rel=true&updateId=670968"
-  DBNavigator: "https://plugins.jetbrains.com/plugin/download?rel=true&updateId=698107"
-  pojo2json: "https://plugins.jetbrains.com/plugin/download?rel=true&updateId=634522"
-  lombok: "https://plugins.jetbrains.com/plugin/download?rel=true&updateId=700133"
+jetbrains_applications_glob: "IntelliJ IDEA*.app"
+jetbrains_config_base_path: "{{ home_path }}/Library/Application Support/JetBrains"
+jetbrains_ideavimrc_path: "{{ role_path }}/files/ideavimrc"
+
+# 원본 이름과 놓일 자리가 다른 파일들.
+jetbrains_linked_files:
+  - src: "{{ role_path }}/files/vscode-keymap.xml"
+    dest: options/mac/keymap.xml
+  - src: "{{ role_path }}/files/theme.xml"
+    dest: options/colors.scheme.xml
+  - src: "{{ role_path }}/files/font.xml"
+    dest: options/editor-font.xml
+  - src: "{{ role_path }}/files/shortcuts.xml"
+    dest: keymaps/VSCode OSX _Migrated_.xml
+
+# 마켓플레이스의 XML id 목록.
+#
+# 예전에는 updateId 를 박은 다운로드 URL 이었다. updateId 는 특정 빌드 하나를 가리키므로
+# IDE 가 올라가면 호환 범위를 벗어나고, 그러면 IDE 를 열어 손으로 업데이트해야 했다.
+#
+# org.jetbrains.android 와 Lombook Plugin 은 뺐다. IntelliJ IDEA 에 기본 포함돼 있어
+# 마켓플레이스가 호환 빌드를 돌려주지 않는다.
+jetbrains_plugins:
+  - IdeaVIM
+  - com.intellij.plugins.vscodekeymap
+  - io.flutter
+  - Dart
+  - com.github.iyashpal.intellijgithubthemes
+  - izhangzhihao.rainbow.brackets
+  - indent-rainbow.indent-rainbow
+  - com.nasller.CodeGlancePro
+  - Key Promoter X
+  - com.mallowigi
+  - DBN
+  - ink.organics.pojo2json

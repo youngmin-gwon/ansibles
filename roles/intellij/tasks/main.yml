@@ -1,13 +1,17 @@
 ---
-- name: Ensure IntelliJ CE in macOS
-  ansible.builtin.include_tasks: macos.yml
-  when: ansible_facts['os_family'] == "Darwin"
+# 이 역할은 두 가지로 쓰인다.
+#
+#   플레이북에 그대로 넣으면 IntelliJ IDEA CE 를 깔고 설정한다.
+#   android 역할은 tasks_from: configure_ide.yml 로 공통부만 불러 쓴다.
+#
+# 그래서 cask 설치는 여기 남기고, 설정·플러그인 처리는 configure_ide.yml 에 둔다.
+- name: Ensure IntelliJ IDEA CE is installed
+  community.general.homebrew_cask:
+    name: intellij-idea-ce
+    state: present
+  become: false
   tags: macos
 
-- name: Install IntelliJ plugins
-  ansible.builtin.include_tasks: plugins.yml
-  tags: unix
-
-- name: Configure IntelliJ
-  ansible.builtin.include_tasks: config.yml
+- name: Configure the IntelliJ installations
+  ansible.builtin.include_tasks: configure_ide.yml
   tags: unix

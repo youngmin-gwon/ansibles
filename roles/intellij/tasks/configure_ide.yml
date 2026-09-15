@@ -1,0 +1,88 @@
+---
+# IntelliJ 플랫폼 IDE 를 설정하는 공통 진입점.
+#
+# IntelliJ IDEA 와 Android Studio 는 같은 플랫폼이라 설정 디렉터리 구조도, 플러그인을
+# 받는 방식도 같다. 예전에는 두 역할이 그 코드를 각자 갖고 있었고, android 쪽만 고쳐진
+# 버그가 intellij 쪽에는 그대로 남아 있었다. 공통부는 여기 한 곳에 둔다.
+#
+#   ansible.builtin.include_role:
+#     name: intellij
+#     tasks_from: configure_ide.yml
+#
+# 호출자가 넘기는 값:
+#   jetbrains_applications_glob       /Applications 에서 앱을 찾을 패턴
+#   jetbrains_config_base_path        설정 디렉터리들이 놓이는 상위 경로
+#   jetbrains_option_files_directory  이 디렉터리의 파일을 options/ 아래로 링크 (선택)
+#   jetbrains_option_files_excludes   그중 제외할 파일 (선택)
+#   jetbrains_linked_files            {src, dest} 목록. dest 는 설정 디렉터리 기준 (선택)
+#   jetbrains_ideavimrc_path          ~/.config/ideavim/ideavimrc 로 링크할 파일 (선택)
+#   jetbrains_plugins                 {디스크에 놓일 이름: 마켓플레이스 xmlId} (선택)
+#
+# 끝나면 jetbrains_config_directories 에 실제로 설정한 디렉터리 목록이 남는다. 호출자가
+# 자기만의 파일을 설치본마다 써야 할 때 이 목록을 돌면 된다.
+- name: Find the installed applications
+  ansible.builtin.find:
+    paths: /Applications
+    file_type: directory
+    patterns: "{{ jetbrains_applications_glob }}"
+  register: jetbrains_apps
+  become: false
+  tags: unix
+
+# 설정 디렉터리 이름은 앱이 product-info.json 의 dataDirectoryName 에 직접 적어 둔다.
+# 상위 폴더를 글로빙하면 업그레이드로 버려진 옛 디렉터리까지 잡히고, 반대로 새 기계에는
+# 그 디렉터리가 아직 없어서 아무것도 못 잡는다.
+- name: Read the product info of each installed application
+  ansible.builtin.slurp:
+    src: "{{ item.path }}/Contents/Resources/product-info.json"
+  loop: "{{ jetbrains_apps.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  register: jetbrains_product_info
+  become: false
+  tags: unix
+
+- name: Parse the product info
+  ansible.builtin.set_fact:
+    jetbrains_products: >-
+      {{ jetbrains_product_info.results
+         | map(attribute='content') | map('b64decode') | map('from_json') | list }}
+  tags: unix
+
+- name: Resolve the config directory of each installation
+  ansible.builtin.set_fact:
+    jetbrains_config_directories: >-
+      {{ [jetbrains_config_base_path]
+         | product(jetbrains_products | map(attribute='dataDirectoryName'))
+         | map('join', '/') | list }}
+  tags: unix
+
+# ideavimrc 는 설치본별이 아니라 기계 하나에 하나다. 두 역할을 동시에 켜면 나중에 도는
+# 쪽이 이긴다 — 각자 다른 파일을 갖고 있으므로 둘 다 쓸 일이 생기면 먼저 합쳐야 한다.
+- name: Ensure the ideavim configuration directory exists
+  ansible.builtin.file:
+    path: "{{ home_path }}/.config/ideavim"
+    state: directory
+    mode: "0755"
+  when: jetbrains_ideavimrc_path | default('') | length > 0
+  become: false
+  tags: unix
+
+- name: Link the ideavim configuration
+  ansible.builtin.file:
+    src: "{{ jetbrains_ideavimrc_path }}"
+    dest: "{{ home_path }}/.config/ideavim/ideavimrc"
+    state: link
+    force: true
+    follow: false
+  when: jetbrains_ideavimrc_path | default('') | length > 0
+  become: false
+  tags: unix
+
+- name: Configure each installation
+  ansible.builtin.include_tasks: configure_instance.yml
+  loop: "{{ jetbrains_products }}"
+  loop_control:
+    loop_var: jetbrains_product
+    label: "{{ jetbrains_product.dataDirectoryName }}"
+  tags: unix
