@@ -1,11 +1,4 @@
 ---
-- name: Uninstall legacy android-commandlinetools cask
-  community.general.homebrew_cask:
-    name: android-commandlinetools
-    state: absent
-  become: false
-  tags: macos
-
 - name: Check if android-studio-preview@canary is installed
   ansible.builtin.command: brew list --cask android-studio-preview@canary
   register: android_studio_preview_check

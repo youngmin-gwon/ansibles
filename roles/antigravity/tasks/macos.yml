@@ -1,11 +1,4 @@
 ---
-- name: Uninstall legacy visual-studio-code cask
-  community.general.homebrew_cask:
-    name: visual-studio-code
-    state: absent
-  become: false
-  tags: macos
-
 - name: Ensure destination directory exists
   ansible.builtin.file:
     path: "{{ home_path }}/Library/Application Support/Antigravity IDE/User"

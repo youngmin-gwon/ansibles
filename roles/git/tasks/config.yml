@@ -170,31 +170,3 @@
     value: "{{ git_github_ssh_public_key_path }}"
   become: false
   tags: unix
-
-# 서명이 GPG 에서 SSH 로 넘어오면서 GPG_TTY export 는 쓸모가 없어졌다. pinentry 가
-# 터미널을 찾기 위한 값인데, 키링에 키가 하나도 남아 있지 않으면 물어볼 암호도 없다.
-# gnupg 패키지 자체는 건드리지 않는다 — poppler 가 gpgme 를 거쳐 의존한다.
-#
-# 마커는 예전 gpg 역할이 쓰던 "# --- {mark} gpg ---" 그대로다. blockinfile 은 마커가
-# 정확히 일치해야 지운다.
-# blockinfile 은 state: absent 라도 파일이 없으면 실패한다. 이 역할은 셸 rc 파일을 만드는
-# language_manager 보다 먼저 돌기 때문에 새 기계에서는 아직 없을 수 있다.
-- name: Check which shell rc files exist
-  ansible.builtin.stat:
-    path: "{{ home_path }}/{{ item }}"
-  loop: "{{ (shell_rc_files + ['.zshrc', '.bashrc']) | unique }}"
-  register: git_shell_rc_files
-  changed_when: false
-  become: false
-  tags: unix
-
-- name: Remove the GPG_TTY export left by the old signing setup
-  ansible.builtin.blockinfile:
-    path: "{{ item.stat.path }}"
-    marker: "# --- {mark} gpg ---"
-    state: absent
-  loop: "{{ git_shell_rc_files.results | selectattr('stat.exists') | list }}"
-  loop_control:
-    label: "{{ item.item }}"
-  become: false
-  tags: unix

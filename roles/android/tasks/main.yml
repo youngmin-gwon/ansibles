@@ -62,41 +62,6 @@
   become: false
   tags: unix
 
-# asdf 를 걷어낸 뒤 Android Studio 의 JDK 등록부에 죽은 경로가 남는다.
-#
-# 셸에서는 mise 가 JAVA_HOME 을 알아서 잡아 주지만, Android Studio 는 셸 환경을 물려받지
-# 않고 options/jdk.table.xml 에 적힌 절대 경로를 Gradle 에 넘긴다. 그 경로가
-# ~/.asdf/installs/java/... 인 채로 남아 있으면 gradlew 가 이렇게 죽는다.
-#
-#   ERROR: JAVA_HOME is set to an invalid directory: /Users/…/.asdf/installs/java/…
-#
-# mise 는 java 를 asdf 와 똑같은 버전 이름의 디렉터리에 두므로 앞부분만 바꾸면 된다
-# (temurin-21.0.8+9.0.LTS -> 같은 이름 그대로).
-#
-# Android Studio 가 켜져 있으면 종료할 때 자기 상태로 이 파일을 덮어쓴다. 그때는 IDE 를
-# 닫고 다시 돌리거나, File > Project Structure > SDKs 에서 직접 경로를 고쳐야 한다.
-- name: Repoint the Android Studio JDK table from asdf to mise
-  ansible.builtin.replace:
-    path: "{{ item }}/options/jdk.table.xml"
-    regexp: (\$USER_HOME\$|{{ home_path | regex_escape }})/\.asdf/installs/java/
-    replace: \1/.local/share/mise/installs/java/
-  loop: "{{ jetbrains_config_directories | default([]) }}"
-  loop_control:
-    label: "{{ item | basename }}"
-  when: item is exists
-  become: false
-  tags: unix
-
-# flutter 도구는 자기 설정 파일(~/.config/flutter/settings)에 Android SDK 와 Gradle 이 쓸
-# JDK 경로를 따로 적어 둔다. 셸 환경과 무관하게 그 값을 쓰므로, 경로가 바뀌어도 아무도
-# 고쳐 주지 않으면 계속 죽은 곳을 가리킨다.
-#
-# 실제로 두 값 모두 낡아 있었다.
-#   android-sdk : /opt/homebrew/share/android-commandlinetools  (걷어낸 캐스크)
-#   jdk-dir     : ~/.asdf/installs/java/temurin-21.0.8+9.0.LTS  (걷어낸 asdf)
-#
-# 그래서 IDE 에서 Gradle 빌드가 "JAVA_HOME is set to an invalid directory" 로 죽었다.
-# 셸에서는 mise 가 JAVA_HOME 을 잡아 주니 터미널에서만 해 보면 멀쩡해 보인다.
 - name: Read the Flutter tool settings
   ansible.builtin.slurp:
     src: "{{ home_path }}/.config/flutter/settings"

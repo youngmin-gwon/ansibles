@@ -34,15 +34,6 @@
   become: false
   tags: unix
 
-- name: Remove the asdf-era nodejs pin
-  ansible.builtin.lineinfile:
-    path: "{{ home_path }}/.tool-versions"
-    regexp: ^nodejs\s
-    state: absent
-  become: false
-  tags: unix
-
-# ~/.tool-versions 에 쓰는 이유는 roles/java/tasks/main.yml 의 같은 태스크 주석 참고.
 - name: Pin Node.js globally
   ansible.builtin.lineinfile:
     path: "{{ home_path }}/.tool-versions"
