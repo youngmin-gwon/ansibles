@@ -1,4 +1,14 @@
 ---
+# 설정 디렉터리와 플러그인 호환성 판정에 쓸 빌드 번호를 앱이 선언한 값에서 뽑는다.
+# buildNumber 는 262.9437.185.2621.16253642 처럼 다섯 마디인데 마켓플레이스가 받는
+# 형식은 앞 세 마디까지다.
+- name: Resolve the paths and build number of this installation
+  ansible.builtin.set_fact:
+    current_android_studio_dir: "{{ android_studio_base_path }}/{{ current_android_studio_product.dataDirectoryName }}"
+    current_android_studio_build: "{{ current_android_studio_product.productCode }}-{{ current_android_studio_product.buildNumber.split('.')[:3] | join('.') }}"
+    android_plugins_to_install: []
+  tags: unix
+
 - name: Ensure target options directory exists for {{ current_android_studio_dir }}
   ansible.builtin.file:
     path: "{{ current_android_studio_dir }}/{{ common_options_subdir }}"
@@ -61,62 +71,127 @@
   when: android_sdk_root is defined
   tags: unix
 
-- name: Check if plugins are installed
-  ansible.builtin.stat:
-    path: "{{ current_android_studio_dir }}/{{ common_plugins_subdir }}/{{ item.key }}"
-  register: plugin_stat
+# 마켓플레이스에 현재 IDE 빌드를 주고 호환되는 최신 빌드를 물어본다. updateId 를 직접
+# 박아 두면 IDE 가 올라갈 때마다 어긋난다.
+- name: Resolve the plugin builds compatible with this Android Studio
+  ansible.builtin.uri:
+    url: https://plugins.jetbrains.com/api/search/compatibleUpdates
+    method: POST
+    body_format: json
+    body:
+      build: "{{ current_android_studio_build }}"
+      pluginXMLIds: "{{ android_plugins.values() | list }}"
+  register: android_plugin_compatible
+  changed_when: false
+  become: false
+  tags: unix
+
+- name: Fail if the marketplace has no compatible build for some plugin
+  ansible.builtin.assert:
+    that:
+      - (android_plugin_compatible.json | map(attribute='pluginXmlId') | list | sort) == (android_plugins.values() | list | sort)
+    fail_msg: >-
+      {{ current_android_studio_build }} 와 호환되는 빌드가 없는 플러그인:
+      {{ android_plugins.values() | list
+         | difference(android_plugin_compatible.json | map(attribute='pluginXmlId') | list) }}
+  tags: unix
+
+# 설치된 버전은 플러그인 jar 안의 META-INF/plugin.xml 이 갖고 있다. 디렉터리형이든 단일
+# jar 형이든 같은 방법으로 읽히고, 버전이 jar 파일명에 없는 keymap-xcode 도 읽힌다.
+# 출력이 비면 미설치다.
+- name: Read the installed version of each plugin
+  ansible.builtin.shell: |
+    set -u
+    set -o pipefail
+    target='{{ current_android_studio_dir }}/{{ common_plugins_subdir }}/{{ item.key }}'
+    if [ -f "$target" ]; then set -- "$target"; else set -- "$target"/lib/*.jar; fi
+    for jar in "$@"; do
+      [ -f "$jar" ] || continue
+      # tr 로 한 줄로 만든 뒤 awk 로 첫 <version> 을 꺼낸다. head 를 쓰면 pipefail 과
+      # 겹쳐 SIGPIPE 가 실패로 잡힌다. <version> 은 9자, </version> 은 10자다.
+      version=$(unzip -p "$jar" META-INF/plugin.xml 2>/dev/null | tr -d '\n' \
+        | awk 'match($0, /<version>[^<]*<\/version>/) { print substr($0, RSTART + 9, RLENGTH - 19) }') || version=''
+      if [ -n "$version" ]; then printf '%s' "$version"; exit 0; fi
+    done
+    # 미설치면 빈 출력으로 끝낸다. 마지막 명령의 상태가 새어 나가지 않도록 명시한다.
+    exit 0
+  args:
+    executable: /bin/bash
   loop: "{{ android_plugins | dict2items }}"
   loop_control:
     label: "{{ item.key }}"
+  register: android_plugin_installed
+  changed_when: false
   become: false
   tags: unix
 
-# force: false 가 예전 creates 와 같은 역할을 한다 — 이미 받아 둔 zip 은 다시 받지 않는다.
-- name: Download and install plugins if not installed
+- name: Work out which plugins need installing or updating
+  ansible.builtin.set_fact:
+    android_plugins_to_install: >-
+      {{ android_plugins_to_install + ([{'name': item.item.key,
+                                         'update_id': compatible.id,
+                                         'version': compatible.version}]
+                                       if compatible.version != item.stdout else []) }}
+  vars:
+    compatible: >-
+      {{ android_plugin_compatible.json
+         | selectattr('pluginXmlId', 'equalto', android_plugins[item.item.key]) | first }}
+  loop: "{{ android_plugin_installed.results }}"
+  loop_control:
+    label: "{{ item.item.key }}"
+  tags: unix
+
+- name: Download the compatible plugin builds
   ansible.builtin.get_url:
-    url: "{{ android_plugins[item.item.key] }}"
-    dest: /tmp/{{ item.item.key }}.zip
+    url: "https://plugins.jetbrains.com/plugin/download?rel=true&updateId={{ item.update_id }}"
+    dest: "/tmp/android-studio-plugin-{{ item.update_id }}"
     mode: "0644"
-    force: false
-  when: not item.stat.exists
-  loop: "{{ plugin_stat.results }}"
+  loop: "{{ android_plugins_to_install }}"
   loop_control:
-    label: "{{ item.item.key }}"
+    label: "{{ item.name }} {{ item.version }}"
   become: false
   tags: unix
 
-- name: Unzip the plugin if not already extracted
-  ansible.builtin.unarchive:
-    src: "/tmp/{{ item.item.key }}.zip"
-    dest: "{{ current_android_studio_dir }}/{{ common_plugins_subdir }}"
-    remote_src: yes
-    creates: "{{ current_android_studio_dir }}/{{ common_plugins_subdir }}/{{ item.item.key }}"
-  when: not item.stat.exists and item.item.key is not match(".*\.jar$")
-  loop: "{{ plugin_stat.results }}"
-  loop_control:
-    label: "{{ item.item.key }}"
-  become: false
-  tags: unix
-
-- name: Move the plugin directly if it is a .jar file
-  ansible.builtin.copy:
-    src: "/tmp/{{ item.item.key }}.zip"
-    dest: "{{ current_android_studio_dir }}/{{ common_plugins_subdir }}/{{ item.item.key }}"
-    mode: "0644"
-  when: not item.stat.exists and item.item.key is match(".*\.jar$")
-  loop: "{{ plugin_stat.results }}"
-  loop_control:
-    label: "{{ item.item.key }}"
-  become: false
-  tags: unix
-
-- name: Clean up temporary files after plugin installation
+# 갱신일 때 옛 빌드의 jar 가 남으면 IDE 가 두 버전을 한꺼번에 읽는다. 먼저 치운다.
+- name: Remove the superseded plugin directory
   ansible.builtin.file:
-    path: "/tmp/{{ item.item.key }}.zip"
+    path: "{{ current_android_studio_dir }}/{{ common_plugins_subdir }}/{{ item.name }}"
     state: absent
-  when: not item.stat.exists
-  loop: "{{ plugin_stat.results }}"
+  loop: "{{ android_plugins_to_install | rejectattr('name', 'search', '[.]jar$') | list }}"
   loop_control:
-    label: "{{ item.item.key }}"
+    label: "{{ item.name }}"
+  become: false
+  tags: unix
+
+- name: Unpack the directory-shaped plugins
+  ansible.builtin.unarchive:
+    src: "/tmp/android-studio-plugin-{{ item.update_id }}"
+    dest: "{{ current_android_studio_dir }}/{{ common_plugins_subdir }}"
+    remote_src: true
+  loop: "{{ android_plugins_to_install | rejectattr('name', 'search', '[.]jar$') | list }}"
+  loop_control:
+    label: "{{ item.name }} {{ item.version }}"
+  become: false
+  tags: unix
+
+- name: Put the single-jar plugins in place
+  ansible.builtin.copy:
+    src: "/tmp/android-studio-plugin-{{ item.update_id }}"
+    dest: "{{ current_android_studio_dir }}/{{ common_plugins_subdir }}/{{ item.name }}"
+    mode: "0644"
+    remote_src: true
+  loop: "{{ android_plugins_to_install | selectattr('name', 'search', '[.]jar$') | list }}"
+  loop_control:
+    label: "{{ item.name }} {{ item.version }}"
+  become: false
+  tags: unix
+
+- name: Clean up the downloaded plugin archives
+  ansible.builtin.file:
+    path: "/tmp/android-studio-plugin-{{ item.update_id }}"
+    state: absent
+  loop: "{{ android_plugins_to_install }}"
+  loop_control:
+    label: "{{ item.name }}"
   become: false
   tags: unix

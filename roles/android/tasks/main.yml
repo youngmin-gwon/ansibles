@@ -52,19 +52,11 @@
   become: false
   tags: unix
 
-- name: Collect the config directory names the applications declare
+- name: Parse the product info of each installed application
   ansible.builtin.set_fact:
-    android_studio_data_directory_names: >-
+    android_studio_products: >-
       {{ android_studio_product_info.results
-         | map(attribute='content') | map('b64decode') | map('from_json')
-         | map(attribute='dataDirectoryName') | list }}
-  tags: unix
-
-- name: Resolve the declared names to full config directory paths
-  ansible.builtin.set_fact:
-    android_studio_config_directories: >-
-      {{ [android_studio_base_path] | product(android_studio_data_directory_names)
-         | map('join', '/') | list }}
+         | map(attribute='content') | map('b64decode') | map('from_json') | list }}
   tags: unix
 
 - name: Set common Android Studio options directory
@@ -85,10 +77,10 @@
 
 - name: Process Android Studio configuration for each installation
   ansible.builtin.include_tasks: configure_each_instance.yml
-  loop: "{{ android_studio_config_directories }}"
+  loop: "{{ android_studio_products }}"
   loop_control:
-    loop_var: current_android_studio_dir # 중요: 이 변수로 하위 태스크에 전달됩니다.
-    label: "Including tasks for {{ current_android_studio_dir }}"
+    loop_var: current_android_studio_product
+    label: "{{ current_android_studio_product.dataDirectoryName }}"
   tags: unix
 
 - name: Ensure ideavim config directory
