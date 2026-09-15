@@ -1,19 +1,8 @@
 ---
 - name: Set OS-specific variables
   ansible.builtin.set_fact:
-    docker_host_env: "{{ os_config[ansible_facts['system']].docker_host_env }}"
-    vaultwarden_data_directory: "{{ os_config[ansible_facts['system']].vaultwarden_data_directory }}"
-    become_enabled: "{{ os_config[ansible_facts['system']].become_enabled }}"
-  vars:
-    os_config:
-      Darwin:
-        docker_host_env: "unix:///Users/{{ ansible_facts['user_id'] }}/.colima/default/docker.sock"
-        vaultwarden_data_directory: "{{ ansible_facts['user_dir'] }}/Library/Application Support/Vaultwarden"
-        become_enabled: false
-      Linux:
-        docker_host_env: "unix:///var/run/docker.sock"
-        vaultwarden_data_directory: "/var/lib/vaultwarden"
-        become_enabled: true
+    vaultwarden_data_directory: >-
+      {{ shared_data_directory ~ '/Vaultwarden' if is_macos else '/var/lib/vaultwarden' }}
   tags: unix
 
 - name: Ensure Docker exists

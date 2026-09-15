@@ -1,21 +1,12 @@
 ---
+# 디렉터리는 양쪽 OS 가 같았는데도 os_config 양쪽에 같은 값이 적혀 있었다.
 - name: Set OS-specific variables
   ansible.builtin.set_fact:
-    zigbee2mqtt_service_name: "{{ os_config[ansible_facts['system']].zigbee2mqtt_service_name }}"
-    zigbee2mqtt_directory: "{{ os_config[ansible_facts['system']].zigbee2mqtt_directory }}"
-    zigbee2mqtt_service_manager_file: "{{ os_config[ansible_facts['system']].zigbee2mqtt_service_manager_directory }}/{{ os_config[ansible_facts['system']].zigbee2mqtt_service_name }}.{{ os_config[ansible_facts['system']].file_format }}"
+    zigbee2mqtt_directory: "{{ ansible_facts['user_dir'] }}/src/zigbee2mqtt"
+    zigbee2mqtt_service_name: "{{ service_name }}"
+    zigbee2mqtt_service_manager_file: "{{ service_manager_directory }}/{{ service_name }}.{{ service_file_format }}"
   vars:
-    os_config:
-      Darwin:
-        zigbee2mqtt_directory: "{{ ansible_facts['user_dir'] }}/src/zigbee2mqtt"
-        zigbee2mqtt_service_manager_directory: "{{ ansible_facts['user_dir'] }}/Library/LaunchAgents"
-        zigbee2mqtt_service_name: "io.zigbee2mqtt"
-        file_format: "plist"
-      Linux:
-        zigbee2mqtt_directory: "{{ ansible_facts['user_dir'] }}/src/zigbee2mqtt"
-        zigbee2mqtt_service_manager_directory: "/etc/systemd/system"
-        zigbee2mqtt_service_name: "zigbee2mqtt"
-        file_format: "service"
+    service_name: "{{ 'io.zigbee2mqtt' if is_macos else 'zigbee2mqtt' }}"
   tags: unix
 
 - name: Configure zigbee2mQtt on macOS
