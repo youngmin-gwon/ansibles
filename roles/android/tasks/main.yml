@@ -86,3 +86,47 @@
   when: item is exists
   become: false
   tags: unix
+
+# flutter 도구는 자기 설정 파일(~/.config/flutter/settings)에 Android SDK 와 Gradle 이 쓸
+# JDK 경로를 따로 적어 둔다. 셸 환경과 무관하게 그 값을 쓰므로, 경로가 바뀌어도 아무도
+# 고쳐 주지 않으면 계속 죽은 곳을 가리킨다.
+#
+# 실제로 두 값 모두 낡아 있었다.
+#   android-sdk : /opt/homebrew/share/android-commandlinetools  (걷어낸 캐스크)
+#   jdk-dir     : ~/.asdf/installs/java/temurin-21.0.8+9.0.LTS  (걷어낸 asdf)
+#
+# 그래서 IDE 에서 Gradle 빌드가 "JAVA_HOME is set to an invalid directory" 로 죽었다.
+# 셸에서는 mise 가 JAVA_HOME 을 잡아 주니 터미널에서만 해 보면 멀쩡해 보인다.
+- name: Read the Flutter tool settings
+  ansible.builtin.slurp:
+    src: "{{ home_path }}/.config/flutter/settings"
+  register: android_flutter_settings_file
+  failed_when: false
+  become: false
+  tags: unix
+
+- name: Parse the Flutter tool settings
+  ansible.builtin.set_fact:
+    android_flutter_settings: >-
+      {{ (android_flutter_settings_file.content | b64decode | from_json)
+         if android_flutter_settings_file.content is defined else {} }}
+  tags: unix
+
+- name: Point the Flutter tool at the managed Android SDK
+  ansible.builtin.command: flutter config --android-sdk={{ android_sdk_path }}
+  when: android_flutter_settings['android-sdk'] | default('') != android_sdk_path
+  changed_when: true
+  become: false
+  tags: unix
+
+# jdk-dir 을 비워 두면 flutter 는 Android Studio 가 들고 있는 JBR 을 고른다. Google 이
+# 그 조합으로 Gradle 을 시험하고 Studio 를 올릴 때 함께 따라오므로, 특정 JDK 를 못 박는
+# 것보다 오래 간다. 못 박으면 그 버전을 지우는 순간 지금 상태로 되돌아간다.
+- name: Drop a Flutter jdk-dir that points nowhere
+  ansible.builtin.command: flutter config --jdk-dir=
+  when:
+    - android_flutter_settings['jdk-dir'] | default('') | length > 0
+    - not (android_flutter_settings['jdk-dir'] is exists)
+  changed_when: true
+  become: false
+  tags: unix
