@@ -38,3 +38,35 @@
     marker: "# --- {mark} ANSIBLE MANAGED BLOCK - GitHub ---"
   become: false
   tags: unix
+
+# SSH 서명은 allowed_signers 없이는 로컬에서 검증되지 않는다. GitHub 은 등록된 키로
+# 확인해 Verified 를 붙여 주지만, 이 파일이 없으면 git log --show-signature 가 자기
+# 서명조차 읽지 못하고 "gpg.ssh.allowedSignersFile needs to be configured" 만 낸다.
+#
+# 검증에만 쓰인다. 서명 동작은 달라지지 않고, 여기 없는 키로 서명된 커밋은 지금과
+# 똑같이 검증 불가로 남는다. 즉 이 파일이 무언가를 새로 통과시키는 일은 없다.
+#
+# 저장소가 아니라 ~/.ssh 에 둔다. ~/.config/git 이 roles/git/files 심링크라서 거기에
+# 쓰면 장비마다 다른 공개키가 공개 저장소로 들어간다.
+#
+# namespaces="git" 이 이 키를 git 서명 검증에만 묶는다. 빼면 같은 키로 만든 다른 용도의
+# 서명(ssh-keygen -Y sign)까지 이 신원으로 통과하게 된다.
+#
+# 키를 교체하면 이 파일도 새 키 하나로 다시 쓰인다. 옛 키로 서명된 과거 커밋은 그때부터
+# 로컬에서 검증되지 않는다. 그 이력까지 검증하려면 valid-before 를 붙인 줄을 남겨야 한다.
+- name: Build the allowed signers file for local signature verification
+  ansible.builtin.copy:
+    dest: "{{ home_path }}/.ssh/allowed_signers"
+    content: |
+      {{ git_github_email }} namespaces="git" {{ lookup('file', git_github_ssh_public_key_path) }}
+    mode: "0644"
+  become: false
+  tags: unix
+
+- name: Point git at the allowed signers file
+  community.general.git_config:
+    name: gpg.ssh.allowedSignersFile
+    scope: global
+    value: "{{ home_path }}/.ssh/allowed_signers"
+  become: false
+  tags: unix
