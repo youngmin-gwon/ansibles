@@ -34,6 +34,14 @@
     - name: Force all notified handlers to run at this point, not waiting for normal sync points
       ansible.builtin.meta: flush_handlers
 
+    - name: Configure GitHub account
+      ansible.builtin.include_role:
+        name: github
+      tags: macos
+
+    - name: Force all notified handlers to run at this point, not waiting for normal sync points
+      ansible.builtin.meta: flush_handlers
+
     - name: Configure git
       ansible.builtin.include_role:
         name: git

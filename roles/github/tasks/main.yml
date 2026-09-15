@@ -1,0 +1,9 @@
+---
+- name: Ensure the GitHub CLI in macOS
+  ansible.builtin.include_tasks: macos.yml
+  when: ansible_facts['os_family'] == "Darwin"
+  tags: macos
+
+- name: Configure the GitHub account
+  ansible.builtin.include_tasks: account.yml
+  tags: unix

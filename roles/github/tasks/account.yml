@@ -1,0 +1,106 @@
+---
+# gh auth login 은 브라우저를 여는 대화형 절차라 여기서 대신할 수 없다. provision 이
+# 플레이북보다 먼저 한 번 처리하고, 토큰은 macOS 키체인에 남아 그 뒤로는 묻지 않는다.
+# 여기서는 상태만 보고, 안 되어 있으면 무엇을 해야 하는지 분명히 알려 준다.
+- name: Check whether the GitHub CLI is authenticated
+  ansible.builtin.command: gh auth status --hostname {{ github_host }}
+  register: github_auth_status
+  changed_when: false
+  failed_when: false
+  become: false
+  tags: unix
+
+- name: Require an authenticated GitHub CLI
+  ansible.builtin.assert:
+    that:
+      - github_auth_status.rc == 0
+    fail_msg: >-
+      gh 가 {{ github_host }} 에 로그인돼 있지 않습니다. 아래를 한 번만 실행하면 토큰이
+      키체인에 저장되어 이후로는 다시 묻지 않습니다.
+      gh auth login --hostname {{ github_host }} --web --git-protocol ssh --skip-ssh-key
+    quiet: true
+  tags: unix
+
+- name: Check which git protocol the GitHub CLI uses
+  ansible.builtin.command: gh config get git_protocol --host {{ github_host }}
+  register: github_git_protocol
+  changed_when: false
+  failed_when: false
+  become: false
+  tags: unix
+
+- name: Use SSH for git operations
+  ansible.builtin.command: gh config set git_protocol ssh --host {{ github_host }}
+  when: github_git_protocol.stdout | trim != "ssh"
+  changed_when: true
+  become: false
+  tags: unix
+
+- name: Read the device public key
+  ansible.builtin.slurp:
+    src: "{{ github_ssh_public_key_path }}"
+  register: github_device_public_key
+  become: false
+  tags: unix
+
+- name: List the keys already registered with GitHub
+  ansible.builtin.command: gh api --paginate {{ item.endpoint }} --jq .[].key
+  loop:
+    - endpoint: user/keys
+      type: authentication
+    - endpoint: user/ssh_signing_keys
+      type: signing
+  loop_control:
+    label: "{{ item.type }}"
+  register: github_registered_keys
+  changed_when: false
+  become: false
+  tags: unix
+
+- name: Name the key after this machine
+  ansible.builtin.command: scutil --get ComputerName
+  register: github_computer_name
+  changed_when: false
+  failed_when: false
+  become: false
+  tags: macos
+
+# GitHub 이 돌려주는 키는 "타입 데이터" 두 칸뿐이고 로컬 공개키에는 주석이 한 칸 더
+# 붙는다. 앞 두 칸만 떼어 비교한다. 인증용과 서명용은 별개로 등록해야 한다.
+- name: Register the device key with GitHub
+  ansible.builtin.command: >-
+    gh ssh-key add {{ github_ssh_public_key_path }}
+    --type {{ item.item.type }}
+    --title {{ github_key_title | quote }}
+  vars:
+    device_key: "{{ (github_device_public_key.content | b64decode).split()[:2] | join(' ') }}"
+    machine_name: "{{ github_computer_name.stdout | default('', true) | trim or ansible_facts['hostname'] }}"
+    github_key_title: "{{ machine_name }}{{ ' signing' if item.item.type == 'signing' else '' }}"
+  when: device_key not in (item.stdout_lines | map('trim') | list)
+  loop: "{{ github_registered_keys.results }}"
+  loop_control:
+    label: "{{ item.item.type }}"
+  changed_when: true
+  become: false
+  tags: unix
+
+# 인증에 성공해도 GitHub 은 셸을 주지 않으므로 ssh -T 는 1 로 끝난다. 그것이 성공 신호다.
+- name: Ask GitHub whether it accepts the device key
+  ansible.builtin.command: >-
+    ssh -T -o IdentitiesOnly=yes -o BatchMode=yes
+    -i {{ github_ssh_key_path }} git@{{ github_host }}
+  register: github_ssh_check
+  changed_when: false
+  failed_when: false
+  become: false
+  tags: unix
+
+- name: Require GitHub to accept the device key
+  ansible.builtin.assert:
+    that:
+      - "'successfully authenticated' in github_ssh_check.stderr"
+    fail_msg: >-
+      {{ github_host }} 가 {{ github_ssh_key_path }} 를 받아들이지 않았습니다
+      (종료 코드 {{ github_ssh_check.rc }}). {{ github_ssh_check.stderr | default('') | trim }}
+    quiet: true
+  tags: unix

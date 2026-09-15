@@ -86,25 +86,17 @@ ANSIBLE_LOCAL_TEMP="$SCRIPT_DIR/.ansible/tmp" \
   --requirements-file requirements.yml \
   --collections-path .ansible/collections
 
-github_key_is_registered() {
-  local api_endpoint="$1"
-  local public_key="$2"
-
-  gh api --paginate "$api_endpoint" --jq '.[].key' 2>/dev/null \
-    | cut -d ' ' -f 1-2 \
-    | grep -Fqx "$public_key"
-}
-
+# 사람이 있어야 하는 부분만 여기 남는다. 브라우저를 여는 OAuth 로그인과 ssh-keygen 의
+# 암호 입력이다. 키를 GitHub 계정에 등록하고, 프로토콜을 정하고, 실제로 인증되는지
+# 확인하는 일은 github 역할이 한다 — 플레이북 안에서 매번 같은 결과로 수렴한다.
 setup_github_identity() {
   local ssh_directory="${HOME}/.ssh"
   local private_key="${ssh_directory}/github_ed25519"
   local public_key_file="${private_key}.pub"
   local key_comment
-  local public_key
   local key_fingerprint
-  local computer_name
-  local ssh_exit_code
 
+  # 토큰은 macOS 키체인에 남으므로 이 로그인은 기계당 한 번이다.
   if ! gh auth status --hostname "$GITHUB_HOST" >/dev/null 2>&1; then
     gh auth login \
       --hostname "$GITHUB_HOST" \
@@ -140,41 +132,10 @@ setup_github_identity() {
   chmod 0600 "$private_key"
   chmod 0644 "$public_key_file"
 
+  # 암호를 한 번 입력해 키체인에 넣어 둔다. 이후 로그인 세션에서는 묻지 않는다.
   key_fingerprint="$(ssh-keygen -lf "$public_key_file" -E sha256 | awk '{print $2}')"
   if ! ssh-add -l -E sha256 2>/dev/null | grep -Fq "$key_fingerprint"; then
     ssh-add --apple-use-keychain "$private_key"
-  fi
-
-  public_key="$(cut -d ' ' -f 1-2 "$public_key_file")"
-  computer_name="$(scutil --get ComputerName 2>/dev/null || hostname -s)"
-
-  if ! github_key_is_registered user/keys "$public_key"; then
-    gh ssh-key add "$public_key_file" \
-      --type authentication \
-      --title "$computer_name"
-  fi
-
-  if ! github_key_is_registered user/ssh_signing_keys "$public_key"; then
-    gh ssh-key add "$public_key_file" \
-      --type signing \
-      --title "$computer_name signing"
-  fi
-
-  gh config set git_protocol ssh --host "$GITHUB_HOST"
-
-  ssh_exit_code=0
-  ssh -T -o IdentitiesOnly=yes -i "$private_key" "git@${GITHUB_HOST}" \
-    || ssh_exit_code=$?
-  if [[ "$ssh_exit_code" -ne 1 ]]; then
-    printf 'GitHub did not accept the new SSH key (ssh exit code %s).\n' \
-      "$ssh_exit_code" >&2
-    exit 1
-  fi
-
-  if [[ -f "${HOME}/.ssh/github" ]]; then
-    printf '%s\n' \
-      'The previous ~/.ssh/github key still exists.' \
-      'After verifying a signed push, revoke its GitHub entry and remove the local file.'
   fi
 }
 

@@ -18,12 +18,16 @@ macOS 개발 환경과 macOS 홈랩을 구성합니다. 저장소에는 개인 S
 - 고정된 Galaxy collection 설치
 - GitHub CLI 로그인
 - 이 Mac 전용 passphrase 보호 Ed25519 키 생성
-- 같은 공개키를 GitHub 인증 키와 SSH 서명 키로 등록
 - 전체 macOS playbook 실행
 
-GitHub 로그인과 SSH 키 passphrase, macOS 시스템 설정에는 대화형 입력이
-필요합니다. 비밀키는 `~/.ssh/github_ed25519`에만 저장되며 Git에는 들어가지
-않습니다.
+공개키를 GitHub 인증 키·SSH 서명 키로 등록하는 일은 `github` 역할이 합니다.
+스크립트에는 사람이 있어야 하는 것만 남겼습니다 — 브라우저를 여는 OAuth
+로그인과 ssh-keygen 의 passphrase 입력입니다. 나머지는 playbook 안에서 매번
+같은 상태로 수렴하고, 실행할 때마다 무엇이 바뀌었는지 보입니다.
+
+GitHub 토큰은 macOS 키체인에 저장되므로 로그인은 기계당 한 번입니다. SSH 키
+passphrase 도 `UseKeychain` 설정으로 처음 한 번만 물어봅니다. 비밀키는
+`~/.ssh/github_ed25519` 에만 저장되며 Git 에는 들어가지 않습니다.
 
 Xcode Command Line Tools가 없다면 첫 실행에서 Apple 설치 창을 열고
 종료합니다. 설치를 마친 뒤 같은 명령을 한 번 더 실행하면 됩니다.
@@ -56,22 +60,6 @@ macOS 홈랩은 다음 명령으로 구성합니다.
 ```
 
 Ansible Vault를 사용하지 않으므로 `-J`/`--ask-vault-pass`는 필요 없습니다.
-
-## 기존 키 폐기
-
-현재 트리에서 Vault 파일을 삭제해도 예전 암호문은 Git 기록에 남습니다.
-또한 파일 삭제만으로 이미 배포된 키가 무효화되지는 않습니다. 다음 순서로
-한 번만 마이그레이션합니다.
-
-1. `./provision mac-dev`로 새 장치 전용 키를 만들고 GitHub 인증을 확인합니다.
-2. 새 SSH 서명으로 commit을 push해 GitHub의 `Verified` 표시를 확인합니다.
-3. GitHub의 SSH authentication/signing key 목록에서 예전 키를 폐기합니다.
-4. 예전 `~/.ssh/github` 파일과 더 이상 쓰지 않는 GPG 개인키를 제거하거나
-   폐기합니다.
-5. 저장소가 외부에 공유된 적이 있다면 키 폐기 후 `git filter-repo` 등으로
-   Vault 파일의 전체 기록을 정리하고 모든 clone을 교체합니다.
-
-기록 재작성은 이미 유출됐을 수 있는 키의 폐기를 대신하지 않습니다.
 
 ## Vaultwarden 관리자 페이지
 

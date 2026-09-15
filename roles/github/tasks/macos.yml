@@ -1,0 +1,7 @@
+---
+- name: Ensure the GitHub CLI is installed
+  community.general.homebrew:
+    name: gh
+    state: present
+  become: false
+  tags: macos
