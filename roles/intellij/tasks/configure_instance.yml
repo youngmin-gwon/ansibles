@@ -169,10 +169,21 @@
     label: "{{ item.item.pluginXmlId }}"
   tags: unix
 
+# /tmp 는 모두가 쓸 수 있는 자리라, 예측 가능한 이름으로 내려받으면 다른 사용자가 먼저
+# 같은 이름의 심링크를 만들어 둘 여지가 있다. 소유자만 들어갈 수 있는 곳에 받는다.
+- name: Ensure the plugin download directory exists
+  ansible.builtin.file:
+    path: "{{ jetbrains_download_directory }}"
+    state: directory
+    mode: "0700"
+  when: jetbrains_plugins_to_install | length > 0
+  become: false
+  tags: unix
+
 - name: Download the compatible plugin builds
   ansible.builtin.get_url:
     url: "https://plugins.jetbrains.com/plugin/download?rel=true&updateId={{ item.update_id }}"
-    dest: "/tmp/jetbrains-plugin-{{ item.update_id }}"
+    dest: "{{ jetbrains_download_directory }}/{{ item.update_id }}"
     mode: "0644"
   loop: "{{ jetbrains_plugin_downloads | default([]) }}"
   loop_control:
@@ -193,7 +204,7 @@
 
 - name: Unpack the directory-shaped plugins
   ansible.builtin.unarchive:
-    src: "/tmp/jetbrains-plugin-{{ item.update_id }}"
+    src: "{{ jetbrains_download_directory }}/{{ item.update_id }}"
     dest: "{{ jetbrains_dir }}/plugins"
     remote_src: true
   loop: "{{ jetbrains_plugin_downloads | default([]) | rejectattr('is_jar') | list }}"
@@ -204,7 +215,7 @@
 
 - name: Put the single-jar plugins in place
   ansible.builtin.copy:
-    src: "/tmp/jetbrains-plugin-{{ item.update_id }}"
+    src: "{{ jetbrains_download_directory }}/{{ item.update_id }}"
     dest: "{{ jetbrains_dir }}/plugins/{{ item.id }}.jar"
     mode: "0644"
     remote_src: true
@@ -216,7 +227,7 @@
 
 - name: Clean up the downloaded plugin archives
   ansible.builtin.file:
-    path: "/tmp/jetbrains-plugin-{{ item.update_id }}"
+    path: "{{ jetbrains_download_directory }}/{{ item.update_id }}"
     state: absent
   loop: "{{ jetbrains_plugin_downloads | default([]) }}"
   loop_control:

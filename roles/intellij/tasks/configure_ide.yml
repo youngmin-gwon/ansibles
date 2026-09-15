@@ -20,6 +20,11 @@
 #
 # 끝나면 jetbrains_config_directories 에 실제로 설정한 디렉터리 목록이 남는다. 호출자가
 # 자기만의 파일을 설치본마다 써야 할 때 이 목록을 돌면 된다.
+- name: Decide where plugin downloads land
+  ansible.builtin.set_fact:
+    jetbrains_download_directory: "{{ home_path }}/.cache/ansible-jetbrains-plugins"
+  tags: unix
+
 - name: Find the installed applications
   ansible.builtin.find:
     paths: /Applications
