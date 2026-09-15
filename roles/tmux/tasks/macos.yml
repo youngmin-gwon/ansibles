@@ -1,7 +1,0 @@
----
-- name: Ensure tmux in macOS
-  community.general.homebrew:
-    name: tmux
-    state: present
-  become: false
-  tags: macos
