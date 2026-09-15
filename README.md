@@ -29,6 +29,17 @@ GitHub 토큰은 macOS 키체인에 저장되므로 로그인은 기계당 한 �
 passphrase 도 `UseKeychain` 설정으로 처음 한 번만 물어봅니다. 비밀키는
 `~/.ssh/github_ed25519` 에만 저장되며 Git 에는 들어가지 않습니다.
 
+브라우저 로그인마저 건너뛰고 싶다면 `GH_TOKEN` 을 넣어 주면 됩니다. `gh` 는 그
+값을 그대로 쓰고 로그인 절차를 생략합니다.
+
+```shell
+GH_TOKEN="$(bw get password github)" ./provision mac-dev
+```
+
+토큰을 어디서 꺼내 오는지는 저장소가 알지 않습니다. 비밀번호 관리자든 CI 의
+비밀 변수든 환경 변수 하나로 붙습니다. 특정 관리자를 여기에 못 박으면 그것이
+없는 환경에서 오히려 막히므로 일부러 밖에 두었습니다.
+
 Xcode Command Line Tools가 없다면 첫 실행에서 Apple 설치 창을 열고
 종료합니다. 설치를 마친 뒤 같은 명령을 한 번 더 실행하면 됩니다.
 

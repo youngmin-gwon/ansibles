@@ -65,6 +65,16 @@
   become: false
   tags: macos
 
+# 제목에 지문을 덧붙인다. ComputerName 은 기계마다 다르라는 보장이 없어서, 같은 모델을
+# 기본 이름 그대로 쓰는 Mac 이 둘이면 GitHub 키 목록에 똑같은 줄이 두 개 생긴다. 어느
+# 것이 어느 기계인지 구분할 수 없으면 폐기할 때 곤란해진다. 지문은 키마다 다르다.
+- name: Read the fingerprint of the device key
+  ansible.builtin.command: ssh-keygen -lf {{ github_ssh_public_key_path }} -E sha256
+  register: github_key_fingerprint
+  changed_when: false
+  become: false
+  tags: unix
+
 # GitHub 이 돌려주는 키는 "타입 데이터" 두 칸뿐이고 로컬 공개키에는 주석이 한 칸 더
 # 붙는다. 앞 두 칸만 떼어 비교한다. 인증용과 서명용은 별개로 등록해야 한다.
 - name: Register the device key with GitHub
@@ -75,7 +85,9 @@
   vars:
     device_key: "{{ (github_device_public_key.content | b64decode).split()[:2] | join(' ') }}"
     machine_name: "{{ github_computer_name.stdout | default('', true) | trim or ansible_facts['hostname'] }}"
-    github_key_title: "{{ machine_name }}{{ ' signing' if item.item.type == 'signing' else '' }}"
+    key_fingerprint: "{{ github_key_fingerprint.stdout.split()[1] | replace('SHA256:', '') }}"
+    github_key_title: >-
+      {{ machine_name }} ({{ key_fingerprint[:12] }}){{ ' signing' if item.item.type == 'signing' else '' }}
   when: device_key not in (item.stdout_lines | map('trim') | list)
   loop: "{{ github_registered_keys.results }}"
   loop_control:
