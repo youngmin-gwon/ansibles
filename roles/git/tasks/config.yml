@@ -163,10 +163,10 @@
   become: false
   tags: unix
 
-- name: Use the per-device GitHub public key for signing
+- name: Use the per-device GitHub signing key for signing
   community.general.git_config:
     name: user.signingkey
     scope: global
-    value: "{{ git_github_ssh_public_key_path }}"
+    value: "{{ git_github_ssh_signing_public_key_path }}"
   become: false
   tags: unix

@@ -18,6 +18,7 @@
       gh 가 {{ github_host }} 에 로그인돼 있지 않습니다. 아래를 한 번만 실행하면 토큰이
       키체인에 저장되어 이후로는 다시 묻지 않습니다.
       gh auth login --hostname {{ github_host }} --web --git-protocol ssh --skip-ssh-key
+      --scopes admin:public_key,admin:ssh_signing_key
     quiet: true
   tags: unix
 
@@ -36,28 +37,7 @@
   become: false
   tags: unix
 
-- name: Read the device public key
-  ansible.builtin.slurp:
-    src: "{{ github_ssh_public_key_path }}"
-  register: github_device_public_key
-  become: false
-  tags: unix
-
-- name: List the keys already registered with GitHub
-  ansible.builtin.command: gh api --paginate {{ item.endpoint }} --jq .[].key
-  loop:
-    - endpoint: user/keys
-      type: authentication
-    - endpoint: user/ssh_signing_keys
-      type: signing
-  loop_control:
-    label: "{{ item.type }}"
-  register: github_registered_keys
-  changed_when: false
-  become: false
-  tags: unix
-
-- name: Name the key after this machine
+- name: Name the keys after this machine
   ansible.builtin.command: scutil --get ComputerName
   register: github_computer_name
   changed_when: false
@@ -65,54 +45,39 @@
   become: false
   tags: macos
 
-# 제목에 지문을 덧붙인다. ComputerName 은 기계마다 다르라는 보장이 없어서, 같은 모델을
-# 기본 이름 그대로 쓰는 Mac 이 둘이면 GitHub 키 목록에 똑같은 줄이 두 개 생긴다. 어느
-# 것이 어느 기계인지 구분할 수 없으면 폐기할 때 곤란해진다. 지문은 키마다 다르다.
-- name: Read the fingerprint of the device key
-  ansible.builtin.command: ssh-keygen -lf {{ github_ssh_public_key_path }} -E sha256
-  register: github_key_fingerprint
-  changed_when: false
-  become: false
-  tags: unix
-
-# GitHub 이 돌려주는 키는 "타입 데이터" 두 칸뿐이고 로컬 공개키에는 주석이 한 칸 더
-# 붙는다. 앞 두 칸만 떼어 비교한다. 인증용과 서명용은 별개로 등록해야 한다.
-- name: Register the device key with GitHub
-  ansible.builtin.command: >-
-    gh ssh-key add {{ github_ssh_public_key_path }}
-    --type {{ item.item.type }}
-    --title {{ github_key_title | quote }}
-  vars:
-    device_key: "{{ (github_device_public_key.content | b64decode).split()[:2] | join(' ') }}"
-    machine_name: "{{ github_computer_name.stdout | default('', true) | trim or ansible_facts['hostname'] }}"
-    key_fingerprint: "{{ github_key_fingerprint.stdout.split()[1] | replace('SHA256:', '') }}"
-    github_key_title: >-
-      {{ machine_name }} ({{ key_fingerprint[:12] }}){{ ' signing' if item.item.type == 'signing' else '' }}
-  when: device_key not in (item.stdout_lines | map('trim') | list)
-  loop: "{{ github_registered_keys.results }}"
+# 인증 키와 서명 키는 GitHub 에서도 별개 목록이다. 같은 키라도 두 곳에 따로 올려야 하고,
+# 여기서는 애초에 서로 다른 키를 각자의 목록에만 올린다.
+- name: Register each device key with GitHub for its own purpose
+  ansible.builtin.include_tasks: register_key.yml
+  loop:
+    - type: authentication
+      endpoint: user/keys
+      public_key_path: "{{ github_ssh_auth_public_key_path }}"
+    - type: signing
+      endpoint: user/ssh_signing_keys
+      public_key_path: "{{ github_ssh_signing_public_key_path }}"
   loop_control:
-    label: "{{ item.item.type }}"
-  changed_when: true
-  become: false
+    loop_var: github_device_key
+    label: "{{ github_device_key.type }}"
   tags: unix
 
 # 인증에 성공해도 GitHub 은 셸을 주지 않으므로 ssh -T 는 1 로 끝난다. 그것이 성공 신호다.
-- name: Ask GitHub whether it accepts the device key
+- name: Ask GitHub whether it accepts the authentication key
   ansible.builtin.command: >-
     ssh -T -o IdentitiesOnly=yes -o BatchMode=yes
-    -i {{ github_ssh_key_path }} git@{{ github_host }}
+    -i {{ github_ssh_auth_key_path }} git@{{ github_host }}
   register: github_ssh_check
   changed_when: false
   failed_when: false
   become: false
   tags: unix
 
-- name: Require GitHub to accept the device key
+- name: Require GitHub to accept the authentication key
   ansible.builtin.assert:
     that:
       - "'successfully authenticated' in github_ssh_check.stderr"
     fail_msg: >-
-      {{ github_host }} 가 {{ github_ssh_key_path }} 를 받아들이지 않았습니다
+      {{ github_host }} 가 {{ github_ssh_auth_key_path }} 를 받아들이지 않았습니다
       (종료 코드 {{ github_ssh_check.rc }}). {{ github_ssh_check.stderr | default('') | trim }}
     quiet: true
   tags: unix

@@ -16,18 +16,21 @@ macOS 개발 환경과 macOS 홈랩을 구성합니다. 저장소에는 개인 S
 - Xcode Command Line Tools와 Homebrew 준비
 - 프로젝트 내부 `.ansible/venv`에 고정된 Ansible 설치
 - 고정된 Galaxy collection 설치
-- GitHub CLI 로그인
-- 이 Mac 전용 passphrase 보호 Ed25519 키 생성
+- GitHub CLI 로그인 (`admin:public_key`, `admin:ssh_signing_key` scope 포함, 없으면 refresh)
+- 이 Mac 전용 passphrase 보호 Ed25519 키 두 개 생성 — 인증용, 서명용
 - 전체 macOS playbook 실행
 
-공개키를 GitHub 인증 키·SSH 서명 키로 등록하는 일은 `github` 역할이 합니다.
+인증 공개키는 GitHub 인증 키로, 서명 공개키는 SSH 서명 키로 각각 등록하는 일은
+`github` 역할이 합니다. 이미 등록돼 있으면 아무것도 하지 않습니다.
 스크립트에는 사람이 있어야 하는 것만 남겼습니다 — 브라우저를 여는 OAuth
 로그인과 ssh-keygen 의 passphrase 입력입니다. 나머지는 playbook 안에서 매번
 같은 상태로 수렴하고, 실행할 때마다 무엇이 바뀌었는지 보입니다.
 
 GitHub 토큰은 macOS 키체인에 저장되므로 로그인은 기계당 한 번입니다. SSH 키
-passphrase 도 `UseKeychain` 설정으로 처음 한 번만 물어봅니다. 비밀키는
-`~/.ssh/github_ed25519` 에만 저장되며 Git 에는 들어가지 않습니다.
+passphrase 도 키체인에 넣어 처음 한 번만 물어보고, 로그인할 때 LaunchAgent 가
+두 키를 에이전트로 올립니다. 비밀키는 `~/.ssh/github_auth_ed25519`,
+`~/.ssh/github_signing_ed25519` 에만 저장되며 Git 에는 들어가지 않습니다.
+예전 구성의 `~/.ssh/github_ed25519` 가 있으면 인증 키로 이름만 옮깁니다.
 
 브라우저 로그인마저 건너뛰고 싶다면 `GH_TOKEN` 을 넣어 주면 됩니다. `gh` 는 그
 값을 그대로 쓰고 로그인 절차를 생략합니다.

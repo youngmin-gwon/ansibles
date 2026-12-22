@@ -1,26 +1,35 @@
 ---
-- name: Check whether the per-device GitHub SSH key exists
+- name: Check whether the per-device GitHub SSH keys exist
   ansible.builtin.stat:
-    path: "{{ git_github_ssh_key_path }}"
-  register: ssh_key_file
+    path: "{{ item }}"
+  loop:
+    - "{{ git_github_ssh_auth_key_path }}"
+    - "{{ git_github_ssh_signing_key_path }}"
+  register: ssh_key_files
   become: false
   tags: unix
 
-- name: Require the provision-created per-device GitHub SSH key
+- name: Require the provision-created per-device GitHub SSH keys
   ansible.builtin.assert:
     that:
-      - ssh_key_file.stat.exists
-      - ssh_key_file.stat.isreg
+      - item.stat.exists
+      - item.stat.isreg
     fail_msg: >-
-      {{ git_github_ssh_key_path }} is missing. Run ./provision mac-dev so the
-      key is generated locally and registered with GitHub.
+      {{ item.item }} is missing. Run ./provision mac-dev so the key is generated
+      locally and registered with GitHub.
     quiet: true
+  loop: "{{ ssh_key_files.results }}"
+  loop_control:
+    label: "{{ item.item }}"
   tags: unix
 
 - name: Verify SSH private key permissions
   ansible.builtin.file:
-    path: "{{ git_github_ssh_key_path }}"
+    path: "{{ item }}"
     mode: "0600"
+  loop:
+    - "{{ git_github_ssh_auth_key_path }}"
+    - "{{ git_github_ssh_signing_key_path }}"
   become: false
   tags: unix
 
@@ -34,7 +43,7 @@
         AddKeysToAgent yes
         UseKeychain yes
         IdentitiesOnly yes
-        IdentityFile {{ git_github_ssh_key_path }}
+        IdentityFile {{ git_github_ssh_auth_key_path }}
     marker: "# --- {mark} ANSIBLE MANAGED BLOCK - GitHub ---"
   become: false
   tags: unix
@@ -58,7 +67,7 @@
   ansible.builtin.copy:
     dest: "{{ home_path }}/.ssh/allowed_signers"
     content: |
-      {{ git_github_email }} namespaces="git" {{ lookup('file', git_github_ssh_public_key_path) }}
+      {{ git_github_email }} namespaces="git" {{ lookup('file', git_github_ssh_signing_public_key_path) }}
     mode: "0644"
   become: false
   tags: unix
@@ -70,3 +79,32 @@
     value: "{{ home_path }}/.ssh/allowed_signers"
   become: false
   tags: unix
+
+# git 은 user.signingkey 가 공개키 파일이면 ssh-keygen -Y sign 으로 에이전트에 서명을
+# 맡긴다. 인증 키는 github.com 에 접속할 때 AddKeysToAgent 로 저절로 올라오지만, 서명 키는
+# 어떤 ssh 접속에도 쓰이지 않으므로 재부팅 뒤 에이전트에 없다. 그러면 커밋이
+# "Couldn't find key in agent" 로 실패한다.
+#
+# 로그인할 때 키체인에 암호가 저장된 키를 모두 에이전트로 올린다. provision 이
+# ssh-add --apple-use-keychain 으로 암호를 넣어 두었으므로 묻는 창은 뜨지 않는다.
+- name: Load keychain-stored SSH keys into the agent at login
+  ansible.builtin.template:
+    src: ssh-add.plist.j2
+    dest: "{{ home_path }}/Library/LaunchAgents/{{ git_ssh_add_agent_label }}.plist"
+    mode: "0644"
+  register: git_ssh_add_agent
+  become: false
+  when: ansible_facts['os_family'] == "Darwin"
+  tags: macos
+
+# 한 번 돌고 끝나는 작업이라 "실행 중"인 상태가 없다. 그래서 started 를 매번 요청하면
+# 매번 changed 가 된다. plist 가 새로 생기거나 바뀐 때만 올려서 한 번 돌린다.
+- name: Load the keychain loader when its definition changes
+  community.general.launchd:
+    name: "{{ git_ssh_add_agent_label }}"
+    state: restarted
+  become: false
+  when:
+    - ansible_facts['os_family'] == "Darwin"
+    - git_ssh_add_agent is changed
+  tags: macos
