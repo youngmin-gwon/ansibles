@@ -14,6 +14,8 @@ dependencies = [
   # 48 부터 DSA 가 deprecated 인데 ansible-core 2.21 이 import 시점에 DSA 를 불러, 매 명령마다
   # CryptographyDeprecationWarning 이 찍힌다. ansible-core 가 고칠 때까지 묶어 둔다.
   "cryptography<48",
+  # community.docker 모듈이 Docker API 에 붙을 때 쓴다.
+  "requests",
 ]
 
 [dependency-groups]
