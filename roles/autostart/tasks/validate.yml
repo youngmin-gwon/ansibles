@@ -1,0 +1,29 @@
+---
+# argument_specs 는 키 이름과 타입만 본다. kind 마다 필요한 키가 다른 건 여기서 본다.
+- name: Validate each autostart item
+  ansible.builtin.assert:
+    that:
+      - autostart_item.name is match('^[a-z0-9][a-z0-9_-]*$')
+      - autostart_item.kind != 'app' or (autostart_item.app | default('') | length > 0)
+      - autostart_item.kind != 'utm_vm' or (autostart_item.vm | default('') | length > 0)
+      - autostart_item.interval is not defined or (autostart_item.interval | int) >= 60
+    fail_msg: >-
+      autostart item {{ autostart_item.name }} is invalid: name must be lowercase
+      letters, digits, - or _; kind app needs `app`; kind utm_vm needs `vm`;
+      interval must be at least 60 seconds.
+    quiet: true
+  loop: "{{ autostart_items }}"
+  loop_control:
+    loop_var: autostart_item
+    label: "{{ autostart_item.name }}"
+  tags: macos, autostart
+
+# 이름이 겹치면 같은 plist 를 두 항목이 번갈아 덮어써서 매 실행 changed 가 된다.
+- name: Validate that autostart item names are unique
+  ansible.builtin.assert:
+    that:
+      - (autostart_items | map(attribute='name') | list | length)
+        == (autostart_items | map(attribute='name') | unique | list | length)
+    fail_msg: autostart item names must be unique.
+    quiet: true
+  tags: macos, autostart

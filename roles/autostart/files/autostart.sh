@@ -1,0 +1,146 @@
+#!/bin/bash
+# Ansible 이 관리한다(roles/autostart). 여기를 고치면 다음 실행 때 덮어쓴다.
+#
+# 로그인 때(그리고 interval 이 있으면 주기적으로) launchd 가 부른다.
+#
+#   autostart.sh app <앱 이름> [프로세스 이름]
+#   autostart.sh utm_vm <VM 이름 또는 UUID>
+#
+# 이미 켜져 있으면 아무것도 하지 않고 조용히 끝난다. 그래서 몇 번을 불러도 안전하다.
+#
+# macOS 기본 /bin/bash(3.2)로 돈다. Homebrew 의 bash·coreutils(timeout 등)에 기대지
+# 않는다 — 부팅 직후에는 PATH 에 /opt/homebrew 가 없다.
+set -u
+
+name=${AUTOSTART_NAME:-autostart}
+attempts=${AUTOSTART_ATTEMPTS:-10}
+retry_delay=${AUTOSTART_RETRY_DELAY:-15}
+network_timeout=${AUTOSTART_NETWORK_TIMEOUT:-120}
+command_timeout=${AUTOSTART_COMMAND_TIMEOUT:-30}
+utmctl=${AUTOSTART_UTMCTL:-/Applications/UTM.app/Contents/MacOS/utmctl}
+
+log() {
+  printf '%s [%s] %s\n' "$(/bin/date '+%Y-%m-%d %H:%M:%S')" "$name" "$*"
+}
+
+# 명령 하나를 최대 $1 초만 기다린다. 응답이 없으면 죽이고 142 를 돌려준다.
+#
+# utmctl 은 Apple Event 로 UTM 과 이야기한다. 자동화 권한을 아직 안 줬으면 macOS 가
+# 허락을 묻는 창을 띄우고, 그동안 utmctl 은 대답 없이 기다린다. 끊지 않으면 이
+# 스크립트가 영영 끝나지 않고, launchd 는 그 사이 다음 interval 을 건너뛴다.
+#
+# 감시용 서브셸의 출력을 /dev/null 로 돌린다. 안 그러면 $(...) 로 결과를 받을 때
+# 감시자가 sleep 하는 동안 파이프가 안 닫혀서 명령이 끝나도 $(...) 가 기다린다.
+with_timeout() {
+  local seconds=$1
+  shift
+  "$@" &
+  local pid=$!
+  (
+    /bin/sleep "$seconds"
+    kill "$pid" 2>/dev/null
+  ) >/dev/null 2>&1 &
+  local watcher=$!
+  wait "$pid"
+  local rc=$?
+  kill "$watcher" 2>/dev/null
+  wait "$watcher" 2>/dev/null
+  # SIGTERM 으로 죽은 경우(128+15)를 시간 초과로 본다.
+  [ "$rc" -eq 143 ] && return 142
+  return "$rc"
+}
+
+# 자동 로그인 직후에는 네트워크가 아직 없을 수 있다. 네트워크 없이 뜬 서버 앱은
+# 터널·푸시 연결을 못 맺고 그대로 멈춰 있는 경우가 있어, 기본 경로가 잡힐 때까지 기다린다.
+# 끝내 안 잡혀도 실패로 보지 않는다 — 앱을 아예 안 켜는 것보다는 켜 두는 편이 낫다.
+wait_for_network() {
+  [ "$network_timeout" -gt 0 ] || return 0
+  local waited=0
+  until /sbin/route -n get default >/dev/null 2>&1; do
+    if [ "$waited" -ge "$network_timeout" ]; then
+      log "no default route after ${network_timeout}s; continuing without network"
+      return 0
+    fi
+    /bin/sleep 5
+    waited=$((waited + 5))
+  done
+}
+
+app_is_running() {
+  /usr/bin/pgrep -x -u "$(/usr/bin/id -u)" "$1" >/dev/null 2>&1
+}
+
+# open -g 는 앱을 띄우되 앞으로 가져오지 않는다. LaunchServices 를 거치므로 Apple
+# Event 권한이 필요 없고, 앱은 launchd 가 아니라 LaunchServices 의 자식으로 뜬다.
+# 그래서 앱이 스스로 다시 띄우든(--relaunch) 이 스크립트가 끝나든 상관없다.
+start_app() {
+  local app=${1:?app name required}
+  local process=${2:-$1}
+  app_is_running "$process" && return 0
+
+  wait_for_network
+  local attempt
+  for ((attempt = 1; attempt <= attempts; attempt++)); do
+    log "starting $app (attempt $attempt/$attempts)"
+    /usr/bin/open -g -a "$app" || log "open -a $app failed with $?"
+    /bin/sleep "$retry_delay"
+    if app_is_running "$process"; then
+      log "$app is running"
+      return 0
+    fi
+  done
+  log "gave up: $app is still not running after $attempts attempts"
+  return 1
+}
+
+# UTM 4.5.1 부터 utm://start 같은 URL 동작이 없어졌다(웹 페이지가 VM 을 몰래 켤 수
+# 있어서). 남은 길은 AppleScript 와 그것을 감싼 utmctl 뿐이다. 둘 다 Apple Event 라
+# 처음 한 번 "자동화" 권한을 허락해야 한다. 허락 전에는 status 가 시간 초과로 끝나고
+# 아래 로그가 그 사실을 알려 준다.
+start_utm_vm() {
+  local vm=${1:?vm name required}
+  local attempt status
+
+  wait_for_network
+  for ((attempt = 1; attempt <= attempts; attempt++)); do
+    # utmctl 은 UTM 이 떠 있어야 대답한다. open 으로 먼저 띄우면 권한 없이도 UTM
+    # 자체는 확실히 뜬다. 이미 떠 있으면 아무 일도 없다.
+    app_is_running UTM || /usr/bin/open -g -a UTM || log "open -a UTM failed with $?"
+
+    status=$(with_timeout "$command_timeout" "$utmctl" status "$vm" 2>&1)
+    case "$status" in
+      started | starting | resuming)
+        [ "$attempt" -gt 1 ] && log "$vm is $status"
+        return 0
+        ;;
+      stopped | paused)
+        # paused 에서 start 는 이어서 돌리기(resume)다. --hide 는 UTM 창을 숨긴다.
+        log "starting $vm, which is $status (attempt $attempt/$attempts)"
+        with_timeout "$command_timeout" "$utmctl" start --hide "$vm" ||
+          log "utmctl start $vm failed with $?"
+        ;;
+      pausing | stopping | saving)
+        log "$vm is $status; waiting (attempt $attempt/$attempts)"
+        ;;
+      *)
+        log "utmctl status $vm failed (attempt $attempt/$attempts): ${status:-timed out}." \
+          "If this repeats, allow Automation > UTM for this agent in" \
+          "System Settings > Privacy & Security > Automation."
+        ;;
+    esac
+    /bin/sleep "$retry_delay"
+  done
+  log "gave up: $vm is not running after $attempts attempts"
+  return 1
+}
+
+kind=${1:-}
+[ "$#" -gt 0 ] && shift
+case "$kind" in
+  app) start_app "$@" ;;
+  utm_vm) start_utm_vm "$@" ;;
+  *)
+    log "unknown kind: '$kind' (expected app or utm_vm)"
+    exit 64
+    ;;
+esac

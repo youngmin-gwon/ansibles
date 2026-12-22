@@ -142,6 +142,49 @@ Vaultwarden 은 이 기계에서 돌기 때문에, 처음 설치할 때는 꺼�
   --extra-vars '@~/.config/ansibles/vaultwarden.yml'
 ```
 
+## 재부팅 뒤 자동 시작 (autostart)
+
+홈랩 플레이북의 `autostart` 역할은 로그인할 때 UTM 의 Home Assistant VM 과
+BlueBubbles 를 켭니다. 이미 켜져 있으면 아무것도 하지 않습니다. 이 기계는
+자동 로그인 + 정전 후 자동 재시작(`pmset autorestart 1`)이 켜져 있어야 하며,
+역할이 이를 확인만 하고 꺼져 있으면 실패합니다(바꾸지는 않습니다).
+
+```shell
+.ansible/venv/bin/ansible-playbook playbook_macos_home_lab.yml --tags autostart
+```
+
+항목마다 `~/Library/LaunchAgents/local.autostart.<name>.plist` 가 생기고, 모두
+`~/Library/Application Support/autostart/autostart.sh` 를 부릅니다. 기록은
+`~/Library/Logs/autostart/<name>.log` 에 남습니다. 새 항목은
+`roles/autostart/defaults/main.yml` 의 `autostart_items` 에 데이터만 더하면
+됩니다.
+
+```yaml
+- name: some-app          # 라벨·로그 이름
+  kind: app               # app | utm_vm
+  app: Some App           # open -a 에 넘길 이름 (utm_vm 이면 vm: <VM 이름>)
+  cask: some-app          # 선택: 없으면 설치
+  interval: 300           # 선택: 5분마다 확인해서 꺼져 있으면 다시 켬
+```
+
+목록에서 지울 때는 먼저 `state: absent` 로 한 번 돌려 에이전트를 내린 뒤
+지웁니다.
+
+처음 적용할 때 알아 둘 것:
+
+- **UTM 자동화 권한.** UTM 4.5.1 부터 `utm://start` URL 이 없어져 VM 은
+  `utmctl`(Apple Event)로만 켤 수 있습니다. 에이전트가 처음 돌 때 macOS 가
+  "UTM 제어" 허용 창을 띄우므로 그때 허용합니다. 놓쳤다면 시스템 설정 >
+  개인정보 보호 및 보안 > 자동화에서 켜고, 로그에 `utmctl status ... failed`
+  가 반복되는지 확인합니다.
+- **BlueBubbles 자체 에이전트.** 앱이 깔아 둔
+  `~/Library/LaunchAgents/com.bluebubbles.server.plist` 는 지웁니다(돌고 있는
+  앱은 끄지 않습니다). 앱이 `--relaunch` 로 스스로 다시 뜨면서 launchd 가
+  프로세스를 놓쳐, 재부팅 뒤 살려 두지 못했기 때문입니다. BlueBubbles 설정의
+  Auto Start Method 를 다시 "Launch Agent" 로 고르면 앱이 그 파일을 다시
+  만들고, 다음 실행 때 플레이북이 또 지웁니다. 설정은 "Do Not Auto Start" 로
+  두는 것이 맞습니다.
+
 ## Author
 
 This project was created by [Youngmin Gwon](https://www.github.com/youngmin-gwon)

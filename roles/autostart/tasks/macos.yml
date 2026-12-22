@@ -1,0 +1,39 @@
+---
+- name: Check the item definitions
+  ansible.builtin.include_tasks: validate.yml
+  tags: macos, autostart
+
+- name: Check that the machine comes back to a logged-in desktop by itself
+  ansible.builtin.include_tasks: prerequisites.yml
+  when: autostart_require_unattended_boot
+  tags: macos, autostart
+
+- name: Ensure the autostart script and log directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ autostart_script_directory }}"
+    - "{{ autostart_log_directory }}"
+  become: false
+  tags: macos, autostart
+
+# 모든 항목이 같은 스크립트를 쓴다. launchd 는 실행할 때마다 이 파일을 새로 읽으므로,
+# 스크립트만 바뀐 때는 에이전트를 다시 올릴 필요가 없다 — 다음 로그인(또는 다음
+# interval)부터 새 내용으로 돈다. 그래서 여기서는 register 하지 않는다.
+- name: Install the shared autostart script
+  ansible.builtin.copy:
+    src: autostart.sh
+    dest: "{{ autostart_script_directory }}/autostart.sh"
+    mode: "0755"
+  become: false
+  tags: macos, autostart
+
+- name: Configure each autostart item
+  ansible.builtin.include_tasks: item.yml
+  loop: "{{ autostart_items }}"
+  loop_control:
+    loop_var: autostart_item
+    label: "{{ autostart_item.name }}"
+  tags: macos, autostart

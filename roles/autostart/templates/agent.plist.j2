@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple Computer//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- {{ ansible_managed }} (roles/autostart) -->
+{% if autostart_item.kind == 'app' %}
+{%   set autostart_arguments = [autostart_item.app, autostart_item.process | default(autostart_item.app)] %}
+{% elif autostart_item.kind == 'utm_vm' %}
+{%   set autostart_arguments = [autostart_item.vm] %}
+{% endif %}
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>{{ autostart_label }}</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>{{ autostart_script_directory }}/autostart.sh</string>
+        <string>{{ autostart_item.kind }}</string>
+{% for argument in autostart_arguments %}
+        <string>{{ argument | e }}</string>
+{% endfor %}
+    </array>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>AUTOSTART_NAME</key>
+        <string>{{ autostart_item.name }}</string>
+        <key>AUTOSTART_ATTEMPTS</key>
+        <string>{{ autostart_attempts }}</string>
+        <key>AUTOSTART_RETRY_DELAY</key>
+        <string>{{ autostart_retry_delay }}</string>
+        <key>AUTOSTART_NETWORK_TIMEOUT</key>
+        <string>{{ autostart_network_timeout if autostart_item.wait_for_network | default(true) else 0 }}</string>
+        <key>AUTOSTART_COMMAND_TIMEOUT</key>
+        <string>{{ autostart_command_timeout }}</string>
+        <key>AUTOSTART_UTMCTL</key>
+        <string>{{ autostart_utmctl_path }}</string>
+    </dict>
+    <key>RunAtLoad</key>
+    <true/>
+{% if autostart_item.interval is defined %}
+    <!-- 이 간격마다 다시 확인한다. 떠 있으면 스크립트는 아무것도 하지 않는다. -->
+    <key>StartInterval</key>
+    <integer>{{ autostart_item.interval | int }}</integer>
+{% endif %}
+    <!-- GUI 로그인 세션에서만 올린다. ssh 로만 들어온 세션에서는 open 이 쓸모없다. -->
+    <key>LimitLoadToSessionType</key>
+    <string>Aqua</string>
+    <key>StandardOutPath</key>
+    <string>{{ autostart_log_directory }}/{{ autostart_item.name }}.log</string>
+    <key>StandardErrorPath</key>
+    <string>{{ autostart_log_directory }}/{{ autostart_item.name }}.log</string>
+</dict>
+</plist>

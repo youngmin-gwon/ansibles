@@ -1,0 +1,85 @@
+---
+# 로그인하면 저절로 켜져야 하는 것들의 목록.
+#
+# 서버를 다시 켤 때마다 UTM 의 VM 과 BlueBubbles 를 손으로 켜야 했다. 둘 다 GUI 앱이라
+# docker 의 restart_policy 나 homebrew_services 로는 다룰 수 없다. 그래서 항목마다
+# 로그인 때 한 번 도는 LaunchAgent 를 하나씩 만들고, 그 에이전트가 공용 스크립트
+# (files/autostart.sh)에 "무엇을, 어떻게" 켤지만 넘긴다.
+#
+# 새 항목은 여기 데이터만 더하면 된다. 태스크는 고칠 필요가 없다.
+#
+# 공통 키
+#   name      launchd 라벨(local.autostart.<name>)과 로그 파일 이름. 소문자·숫자·-·_ 만.
+#   kind      켜는 방법. 아래 둘 중 하나.
+#               app     — open -g -a <app> 로 앱을 띄운다. 이미 떠 있으면 아무것도 안 한다.
+#               utm_vm  — UTM 을 띄우고 utmctl 로 VM 을 켠다. 이미 켜져 있으면 아무것도 안 한다.
+#   cask      (선택) 없으면 깔아 둘 Homebrew cask.
+#   state     (선택) present(기본) | absent. absent 면 에이전트를 내리고 plist 를 지운다.
+#             목록에서 그냥 지우면 이미 만들어 둔 에이전트가 기계에 남는다. 한 번은
+#             absent 로 돌린 뒤 지울 것.
+#   interval  (선택) 초. 주면 로그인 때뿐 아니라 이 간격마다 다시 확인해서, 꺼져 있으면
+#             다시 켠다(감시자). 일부러 꺼 둔 것도 다시 켜므로 서버처럼 늘 떠 있어야 하는
+#             것에만 쓴다.
+#   wait_for_network (선택, 기본 true) 켜기 전에 기본 경로(default route)가 잡힐 때까지
+#             최대 autostart_network_timeout 초 기다린다.
+#   replaces  (선택) 이 항목이 대신하는, 앱이 스스로 깔아 둔 LaunchAgent 라벨 목록.
+#             ~/Library/LaunchAgents/<label>.plist 를 지운다. 둘이 함께 돌면 같은 앱을
+#             두 번 띄우려고 다툰다.
+#
+# kind: app
+#   app       open -a 에 넘길 앱 이름(/Applications/<app>.app).
+#   process   (선택) 떠 있는지 볼 프로세스 이름. 기본은 app. 실행 파일 이름이 앱 이름과
+#             다를 때만 적는다.
+#
+# kind: utm_vm
+#   vm        UTM 에 보이는 VM 이름(또는 UUID).
+autostart_items:
+  # Home Assistant OS 가 도는 VM. 예전 docker 의 homeassistant 역할을 대신한다.
+  - name: utm-homeassistant
+    kind: utm_vm
+    cask: utm
+    vm: Homeassistant
+
+  # BlueBubbles 는 앱 설정의 "Launch Agent" 자동 시작으로 com.bluebubbles.server 를
+  # 깔아 두지만, 그 에이전트는 재부팅 뒤 앱을 살려 두지 못한다. disable_gpu 설정이 켜져
+  # 있으면 앱이 뜨자마자 --relaunch 로 자기 자신을 새로 띄우고 원래 프로세스는 0 으로
+  # 끝낸다. launchd 는 "정상 종료"로 보고 KeepAlive(SuccessfulExit=false)도 동작하지
+  # 않으며, 새 프로세스는 launchd 가 모르는 프로세스라 죽어도 아무도 다시 띄우지 않는다.
+  #
+  # 그래서 그 에이전트를 지우고 여기서 관리한다. interval 로 5분마다 확인하므로
+  # 앱이 죽어도 다시 뜬다(원래 에이전트가 하려던 "crash persistent" 의 대체).
+  - name: bluebubbles
+    kind: app
+    cask: bluebubbles
+    app: BlueBubbles
+    interval: 300
+    replaces:
+      - com.bluebubbles.server
+
+# launchd 라벨 접두사. Apple(com.apple.*)이나 앱 제작사 이름공간을 빌리지 않는다.
+# 앱이 자기 라벨로 에이전트를 다시 만들어도 우리 것과 부딪치지 않게 하려는 것이다.
+autostart_label_prefix: local.autostart
+
+# 공용 스크립트를 둘 곳. 저장소(심링크)가 아니라 사용자 Library 에 둔다 — launchd 가
+# 부팅 직후에 읽는 경로라 저장소 위치가 바뀌어도 깨지지 않아야 한다.
+autostart_script_directory: "{{ ansible_facts['user_dir'] }}/Library/Application Support/autostart"
+autostart_log_directory: "{{ ansible_facts['user_dir'] }}/Library/Logs/autostart"
+
+# 재시도 한도. 자동 로그인 직후에는 WindowServer·LaunchServices·네트워크가 아직 준비
+# 안 됐을 수 있어 open 이 실패하거나 앱이 곧바로 죽는다. 10번 × 15초 = 최대 약 2분 반
+# 버틴 뒤 포기하고 로그에 남긴다. 무한 재시도는 하지 않는다 — 진짜 고장일 때 로그만
+# 끝없이 쌓인다.
+autostart_attempts: 10
+autostart_retry_delay: 15
+autostart_network_timeout: 120
+# utmctl 한 번이 응답하지 않을 때 끊는 시간. 자동화 권한 창이 떠 있으면 utmctl 은
+# 대답 없이 기다리므로 끊어 주지 않으면 스크립트가 영영 끝나지 않는다.
+autostart_command_timeout: 30
+
+autostart_utmctl_path: /Applications/UTM.app/Contents/MacOS/utmctl
+
+# 이 역할은 "재부팅되면 사람 손 없이 로그인까지 간다"는 전제 위에서만 의미가 있다.
+# 자동 로그인이 꺼져 있으면 LaunchAgent 는 누군가 로그인할 때까지 돌지 않는다.
+# 그래서 기본으로 그 전제를 확인하고, 아니면 실패시킨다. 바꾸는 건 sudo 가 필요해
+# 이 역할이 하지 않는다. 노트북처럼 자동 로그인을 원치 않는 기계에서는 false 로.
+autostart_require_unattended_boot: true

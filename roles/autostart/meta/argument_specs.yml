@@ -1,0 +1,59 @@
+---
+# 항목 모양을 역할이 시작하기 전에 검사한다. 오타 난 키(intrval 같은)나 없는 kind 가
+# 조용히 무시되면, 재부팅해 보기 전까지 아무것도 안 켜진다는 걸 알 수 없다.
+# kind 별로 꼭 있어야 하는 키(app·vm)는 여기서 표현할 수 없어 tasks/validate.yml 에서 본다.
+argument_specs:
+  main:
+    short_description: Start GUI apps and UTM VMs at login, idempotently
+    options:
+      autostart_items:
+        type: list
+        elements: dict
+        required: true
+        options:
+          name:
+            type: str
+            required: true
+          kind:
+            type: str
+            required: true
+            choices: [app, utm_vm]
+          state:
+            type: str
+            default: present
+            choices: [present, absent]
+          cask:
+            type: str
+          app:
+            type: str
+          process:
+            type: str
+          vm:
+            type: str
+          interval:
+            type: int
+          wait_for_network:
+            type: bool
+            default: true
+          replaces:
+            type: list
+            elements: str
+            default: []
+      autostart_label_prefix:
+        type: str
+      autostart_script_directory:
+        type: str
+      autostart_log_directory:
+        type: str
+      autostart_attempts:
+        type: int
+      autostart_retry_delay:
+        type: int
+      autostart_network_timeout:
+        type: int
+      autostart_command_timeout:
+        type: int
+      autostart_utmctl_path:
+        type: str
+      autostart_require_unattended_boot:
+        type: bool
