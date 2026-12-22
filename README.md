@@ -143,8 +143,8 @@ uv run ansible-playbook playbook_macos_home_lab.yml --tags autostart
 항목마다 `~/Library/LaunchAgents/local.autostart.<name>.plist` 가 생기고, 모두
 `~/Library/Application Support/autostart/autostart.sh` 를 부릅니다. 기록은
 `~/Library/Logs/autostart/<name>.log` 에 남습니다. 새 항목은
-`roles/autostart/defaults/main.yml` 의 `autostart_items` 에 데이터만 더하면
-됩니다.
+`playbook_macos_home_lab.yml` 의 `autostart_items` 에 데이터만 더하면 됩니다. 키
+설명은 `roles/autostart/defaults/main.yml` 에 있습니다.
 
 ```yaml
 - name: some-app          # 라벨·로그 이름
@@ -192,7 +192,7 @@ uv run ansible-playbook playbook_macos_home_lab.yml --tags tailscale
 하나 더합니다.
 
 ```yaml
-- name: kavita                    # 출력용 이름
+- name: some-service              # 출력용 이름
   port: 8443                      # https://<기계>.<tailnet>.ts.net:8443
   path: /                         # 선택, 기본 /
   proxy: http://localhost:5000    # 완전한 URL 로 적음 (5000 이나 localhost:5000 은 안 됨)
@@ -201,6 +201,11 @@ uv run ansible-playbook playbook_macos_home_lab.yml --tags tailscale
 목록에서 항목을 지워도 이미 열린 것은 닫히지 않습니다. 목록에 없는 것은
 실행할 때마다 알려만 줍니다. 닫으려면 `-e tailscale_serve_prune=true` 로
 한 번 돌리거나, 손으로 `tailscale serve --https=<port> off` 를 실행합니다.
+
+여러 역할이 함께 알아야 하는 포트·호스트는 홈랩 플레이북 맨 위 `vars` 에 한 번만
+적습니다(`vaultwarden_host_port`, `homeassistant_tailnet_port` 등). Vaultwarden 의
+`DOMAIN` 은 적어 두지 않고 실행할 때 `tailscale status` 에서 읽은 이 기계의 tailnet
+이름으로 만듭니다. tailnet 이름을 바꾸면 플레이북을 한 번 다시 돌리면 따라갑니다.
 
 개발 플레이북도 이 역할을 부르지만 설치와 로그인 확인만 하고, 그 기계의
 serve 설정은 건드리지 않습니다.

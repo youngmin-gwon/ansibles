@@ -48,7 +48,7 @@
     state: started
     restart_policy: unless-stopped
     ports:
-      - "18080:8080"
+      - "{{ vaultwarden_host_port }}:8080"
     volumes:
       - "{{ vaultwarden_data_directory }}:/data"
     env: "{{ vaultwarden_base_environment | combine(vaultwarden_optional_environment) }}"

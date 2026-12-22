@@ -6,7 +6,7 @@
 # 로그인 때 한 번 도는 LaunchAgent 를 하나씩 만들고, 그 에이전트가 공용 스크립트
 # (files/autostart.sh)에 "무엇을, 어떻게" 켤지만 넘긴다.
 #
-# 새 항목은 여기 데이터만 더하면 된다. 태스크는 고칠 필요가 없다.
+# 새 항목은 플레이북의 autostart_items 에 데이터만 더하면 된다. 태스크는 고칠 필요가 없다.
 #
 # 공통 키
 #   name      launchd 라벨(local.autostart.<name>)과 로그 파일 이름. 소문자·숫자·-·_ 만.
@@ -33,28 +33,9 @@
 #
 # kind: utm_vm
 #   vm        UTM 에 보이는 VM 이름(또는 UUID).
-autostart_items:
-  # Home Assistant OS 가 도는 VM. 예전 docker 의 homeassistant 역할을 대신한다.
-  - name: utm-homeassistant
-    kind: utm_vm
-    cask: utm
-    vm: Homeassistant
-
-  # BlueBubbles 는 앱 설정의 "Launch Agent" 자동 시작으로 com.bluebubbles.server 를
-  # 깔아 두지만, 그 에이전트는 재부팅 뒤 앱을 살려 두지 못한다. disable_gpu 설정이 켜져
-  # 있으면 앱이 뜨자마자 --relaunch 로 자기 자신을 새로 띄우고 원래 프로세스는 0 으로
-  # 끝낸다. launchd 는 "정상 종료"로 보고 KeepAlive(SuccessfulExit=false)도 동작하지
-  # 않으며, 새 프로세스는 launchd 가 모르는 프로세스라 죽어도 아무도 다시 띄우지 않는다.
-  #
-  # 그래서 그 에이전트를 지우고 여기서 관리한다. interval 로 5분마다 확인하므로
-  # 앱이 죽어도 다시 뜬다(원래 에이전트가 하려던 "crash persistent" 의 대체).
-  - name: bluebubbles
-    kind: app
-    cask: bluebubbles
-    app: BlueBubbles
-    interval: 300
-    replaces:
-      - com.bluebubbles.server
+# 기본은 빈 목록이다. 무엇을 켤지는 기계마다 다르므로 그 기계를 맡은 플레이북이 정한다
+# (홈랩은 playbook_macos_home_lab.yml).
+autostart_items: []
 
 # launchd 라벨 접두사. Apple(com.apple.*)이나 앱 제작사 이름공간을 빌리지 않는다.
 # 앱이 자기 라벨로 에이전트를 다시 만들어도 우리 것과 부딪치지 않게 하려는 것이다.
