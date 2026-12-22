@@ -1,23 +1,86 @@
 ---
-- name: Ensure Homebrew is installed
-  ansible.builtin.stat:
-    path: /opt/homebrew/bin/brew
-  register: homebrew_installed
-  failed_when: false
+# 새 Mac 에서 Homebrew 까지 사람 손 없이 깐다. 예전에는 Homebrew 의 install.sh 를 그대로
+# 불렀는데, 그 스크립트는 sudo 암호를 스스로 묻는다. Ansible 안에서는 입력할 터미널이
+# 없어 새 Mac 에서는 여기서 멈췄다(이미 깔린 기기에서는 건너뛰어 드러나지 않았다).
+# 그래서 install.sh 가 하는 일 중 꼭 필요한 것만 나눠서 한다 — sudo 가 필요한 부분은
+# Ansible 의 become(-K)으로, 나머지는 사용자 권한으로.
+
+# 1. Command Line Tools. Homebrew 의 git 과 소스 빌드가 쓴다.
+#
+# softwareupdate 는 아래 표시 파일이 있을 때만 CLT 를 설치 목록에 올린다. 표시 파일은
+# xcode-select --install 의 창이 하는 일을 대신하는 것이고, 설치 뒤에 지운다.
+- name: Check whether the Command Line Tools are installed
+  ansible.builtin.command: xcode-select -p
+  register: package_manager_clt
   changed_when: false
-  ignore_errors: true
+  failed_when: false
+  check_mode: false
   become: false
-  when: ansible_facts['system'] == "Darwin"
   tags: macos
 
-- name: Install Homebrew if the package manager is not installed
-  ansible.builtin.shell: >
-    /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+- name: Install the Command Line Tools without the GUI prompt
+  ansible.builtin.shell: |
+    set -euo pipefail
+    marker=/tmp/.com.apple.dt.CommandLineTools.installondemand.in-progress
+    touch "$marker"
+    trap 'rm -f "$marker"' EXIT
+    label="$(softwareupdate --list 2>/dev/null \
+      | sed -n 's/^[[:space:]]*\* Label: \(Command Line Tools for Xcode-.*\)$/\1/p' \
+      | sort -V | tail -n 1)"
+    if [ -z "$label" ]; then
+      echo "softwareupdate did not offer the Command Line Tools" >&2
+      exit 1
+    fi
+    softwareupdate --install "$label" --verbose
+  args:
+    executable: /bin/bash
+  become: true
+  when: package_manager_clt.rc != 0
+  changed_when: true
+  tags: macos, privileged
+
+# 2. Homebrew. Apple Silicon 의 기본 위치(/opt/homebrew)에 Homebrew 저장소를 풀어 둔다.
+# 공식 문서의 "Untar anywhere" 와 같은 방법이고, install.sh 도 결국 이 디렉터리를 만들어
+# 사용자에게 넘긴 뒤 저장소를 받아 둔다. 디렉터리를 만드는 것만 sudo 가 필요하다.
+- name: Check whether Homebrew is installed
+  ansible.builtin.stat:
+    path: "{{ package_manager_homebrew_prefix }}/bin/brew"
+  register: package_manager_brew
   become: false
-  when:
-    - ansible_facts['os_family'] == "Darwin"
-    - not homebrew_installed.stat.exists
-  changed_when: false
+  tags: macos
+
+- name: Create the Homebrew prefix owned by this user
+  ansible.builtin.file:
+    path: "{{ package_manager_homebrew_prefix }}"
+    state: directory
+    owner: "{{ ansible_facts['user_id'] }}"
+    group: admin
+    mode: "0755"
+  become: true
+  when: not package_manager_brew.stat.exists
+  tags: macos, privileged
+
+- name: Unpack Homebrew into its prefix
+  ansible.builtin.shell: |
+    set -euo pipefail
+    curl -fsSL https://github.com/Homebrew/brew/tarball/HEAD \
+      | tar -xz --strip-components 1 -C {{ package_manager_homebrew_prefix | quote }}
+    {{ package_manager_homebrew_prefix | quote }}/bin/brew update --force --quiet
+  args:
+    creates: "{{ package_manager_homebrew_prefix }}/bin/brew"
+    executable: /bin/bash
+  become: false
+  when: not package_manager_brew.stat.exists
+  tags: macos
+
+# 3. uv. bootstrap 은 Ansible 을 돌리려고 uv 를 임시로(씨앗) 받아 쓴다. 계속 쓸 uv 는
+# 다른 도구처럼 Homebrew 가 관리한다 — brew upgrade 로 함께 갱신되고, 기기에 uv 가 하나만
+# 남는다. 씨앗은 site.yml 의 마지막 플레이가 이 uv 를 확인한 뒤 지운다.
+- name: Let Homebrew own uv
+  community.general.homebrew:
+    name: uv
+    state: present
+  become: false
   tags: macos
 
 # copy + force:false 를 쓴다. file 의 state:touch 는 파일이 이미 있어도 mtime 을 바꿔
@@ -29,14 +92,12 @@
     force: false
     mode: "0644"
   loop: "{{ shell_rc_files }}"
-  when:
-    - ansible_facts['os_family'] == "Darwin"
   tags: macos
 
 - name: Ensure shell rc files include Homebrew path for Apple Silicon-based machine
   ansible.builtin.blockinfile:
     path: "{{ home_path }}/{{ item }}"
-    block: "export PATH=/opt/homebrew/bin:$PATH"
+    block: "export PATH={{ package_manager_homebrew_prefix }}/bin:$PATH"
     state: present
     insertafter: "^{{ custom_config_start_delimiter }}"
     mode: "0644"
@@ -44,6 +105,4 @@
   loop: "{{ shell_rc_files }}"
   become: false
   notify: Reload shell
-  when:
-    - ansible_facts['os_family'] == "Darwin"
   tags: macos

@@ -1,0 +1,3 @@
+---
+# Apple Silicon 의 Homebrew 기본 위치. 다른 곳에 두면 bottle 을 못 쓰고 소스로 빌드한다.
+package_manager_homebrew_prefix: /opt/homebrew
