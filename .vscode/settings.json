@@ -1,5 +1,5 @@
 {
-        "ansible.python.interpreterPath": "/Users/youngmin/projects/ansibles/.ansible/venv/bin/python",
+        "ansible.python.interpreterPath": "${workspaceFolder}/.ansible/venv/bin/python",
         "cSpell.words": [
                 "blockinfile",
                 "chdir",
@@ -8,7 +8,6 @@
                 "commandlinetools",
                 "coreutils",
                 "dbus",
-                "duckdns",
                 "entr",
                 "ezsp",
                 "ghostscript",
@@ -27,7 +26,6 @@
                 "ncdu",
                 "neofetch",
                 "openinterminal",
-                "plexmediaserver",
                 "rustdesk",
                 "sdkmanager",
                 "shellcheck",
