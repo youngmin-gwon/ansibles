@@ -1,0 +1,136 @@
+---
+- name: Validate the Home Assistant backup settings
+  ansible.builtin.assert:
+    that:
+      - homeassistant_backup_retention | int >= 1
+      - 0 <= homeassistant_backup_hour | int <= 23
+      - 0 <= homeassistant_backup_minute | int <= 59
+    fail_msg: >-
+      homeassistant_backup_retention must be at least 1 and the time must be a valid
+      hour (0-23) and minute (0-59).
+    quiet: true
+  tags: macos, homeassistant_backup
+
+# 사람 없이 도는 백업이라 암호를 걸지 않는다. 이 키로 들어갈 수 있는 곳은 HA 의 SSH 앱뿐이다.
+- name: Ensure the SSH key for Home Assistant
+  community.crypto.openssh_keypair:
+    path: "{{ homeassistant_backup_key_path }}"
+    type: ed25519
+    comment: "ansibles@{{ ansible_facts['hostname'] }}"
+    mode: "0600"
+  register: homeassistant_backup_key
+  become: false
+  tags: macos, homeassistant_backup
+
+# HA 가 키를 받는지 본다. 받지 않아도 실패시키지 않는다 — HA 앱 구성은 HA 화면에서 사람이
+# 한 번 해야 하는 일이고, 그 전까지 다른 역할이 막히면 안 된다. 읽기만 하므로 --check 에서도 돈다.
+- name: Check whether Home Assistant accepts the key
+  ansible.builtin.command:
+    argv:
+      - ssh
+      - -i
+      - "{{ homeassistant_backup_key_path }}"
+      - -p
+      - "{{ homeassistant_backup_port | string }}"
+      - -o
+      - IdentitiesOnly=yes
+      - -o
+      - BatchMode=yes
+      - -o
+      - ConnectTimeout=10
+      - -o
+      - StrictHostKeyChecking=accept-new
+      - "{{ homeassistant_backup_user }}@{{ homeassistant_backup_host }}"
+      - "test -d {{ homeassistant_backup_remote_directory | quote }}"
+  register: homeassistant_backup_access
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: false
+  when: not homeassistant_backup_key is changed or not ansible_check_mode
+  tags: macos, homeassistant_backup
+
+- name: Tell how to let this Mac into Home Assistant
+  ansible.builtin.debug:
+    msg: |-
+      Home Assistant({{ homeassistant_backup_user }}@{{ homeassistant_backup_host }}:{{ homeassistant_backup_port }})
+      did not accept {{ homeassistant_backup_key_path }}:
+      {{ (homeassistant_backup_access.stderr | default('')) | trim }}
+
+      In Home Assistant, install the "Advanced SSH & Web Terminal" app, then set its configuration
+      (Edit in YAML) — every key is required:
+
+        ssh:
+          username: {{ homeassistant_backup_user }}
+          password: ""
+          authorized_keys:
+            - {{ homeassistant_backup_key.public_key | default('(public key: ' ~ homeassistant_backup_key_path ~ '.pub)') }} {{ homeassistant_backup_key.comment | default('') }}
+          sftp: false
+          compatibility_mode: false
+          allow_agent_forwarding: false
+          allow_remote_port_forwarding: false
+          allow_tcp_forwarding: false
+        zsh: true
+        share_sessions: false
+        packages: []
+        init_commands: []
+
+      Set the port under Network to {{ homeassistant_backup_port }} and start the app. The backup agent
+      below retries on its own, so there is nothing to rerun.
+  when: homeassistant_backup_access.rc | default(1) != 0
+  tags: macos, homeassistant_backup
+
+- name: Ensure the backup script, log and destination directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0700"
+  loop:
+    - "{{ homeassistant_backup_script_directory }}"
+    - "{{ homeassistant_backup_log_directory }}"
+    - "{{ homeassistant_backup_destination | trim }}"
+  become: false
+  tags: macos, homeassistant_backup
+
+- name: Install the Home Assistant backup script
+  ansible.builtin.copy:
+    src: homeassistant-backup.sh
+    dest: "{{ homeassistant_backup_script_directory }}/homeassistant-backup.sh"
+    mode: "0755"
+  register: homeassistant_backup_script
+  become: false
+  tags: macos, homeassistant_backup
+
+- name: Write the Home Assistant backup launch agent
+  ansible.builtin.template:
+    src: agent.plist.j2
+    dest: "{{ service_manager_directory }}/{{ homeassistant_backup_label }}.{{ service_file_format }}"
+    mode: "0644"
+    # 잘못된 plist 는 launchd 가 조용히 무시한다. 쓰기 전에 걸러 낸다.
+    validate: plutil -lint %s
+  register: homeassistant_backup_plist
+  become: false
+  tags: macos, homeassistant_backup
+
+# 파일 변화만 보면, 누가 launchctl 로 내린 상태가 영영 안 고쳐진다. 읽기만 하므로 --check 에서도 돈다.
+- name: Check whether launchd has loaded the Home Assistant backup agent
+  ansible.builtin.command: launchctl print gui/{{ ansible_facts['user_uid'] }}/{{ homeassistant_backup_label }}
+  register: homeassistant_backup_loaded
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: false
+  tags: macos, homeassistant_backup
+
+# 바뀌었거나 올라가 있지 않을 때만 다시 올린다. --check 에서는 plist 가 아직 없을 수 있어 건너뛴다.
+- name: Load the Home Assistant backup agent
+  community.general.launchd:
+    name: "{{ homeassistant_backup_label }}"
+    state: restarted
+  become: false
+  when:
+    - not ansible_check_mode
+    - homeassistant_backup_plist is changed
+      or homeassistant_backup_script is changed
+      or homeassistant_backup_loaded.rc != 0
+  tags: macos, homeassistant_backup

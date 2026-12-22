@@ -1,0 +1,33 @@
+---
+argument_specs:
+  main:
+    short_description: Copy Home Assistant backups from the HAOS VM to iCloud Drive daily
+    options:
+      homeassistant_backup_host:
+        type: str
+      homeassistant_backup_user:
+        type: str
+      homeassistant_backup_port:
+        type: int
+      homeassistant_backup_key_path:
+        type: str
+      homeassistant_backup_remote_directory:
+        type: str
+      homeassistant_backup_destination:
+        type: str
+      homeassistant_backup_retention:
+        type: int
+      homeassistant_backup_hour:
+        type: int
+      homeassistant_backup_minute:
+        type: int
+      homeassistant_backup_attempts:
+        type: int
+      homeassistant_backup_retry_delay:
+        type: int
+      homeassistant_backup_label:
+        type: str
+      homeassistant_backup_script_directory:
+        type: str
+      homeassistant_backup_log_directory:
+        type: str

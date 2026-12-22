@@ -1,0 +1,6 @@
+---
+# launchd 는 macOS 에만 있다. Linux 로 옮기면 systemd timer 로 따로 만든다.
+- name: Back up Vaultwarden on macOS
+  ansible.builtin.include_tasks: macos.yml
+  when: is_macos
+  tags: macos, vaultwarden_backup

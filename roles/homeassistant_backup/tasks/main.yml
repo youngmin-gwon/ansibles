@@ -1,0 +1,6 @@
+---
+# launchd 는 macOS 에만 있다.
+- name: Copy Home Assistant backups on macOS
+  ansible.builtin.include_tasks: macos.yml
+  when: is_macos
+  tags: macos, homeassistant_backup

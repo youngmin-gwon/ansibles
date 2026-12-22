@@ -1,0 +1,37 @@
+---
+# Home Assistant(UTM 안의 HAOS)가 만든 백업을 Mac 으로 가져와 iCloud Drive 에 둔다.
+#
+# HA 설정 중 코드로 옮길 수 있는 것은 아주 적다. 연동·기기·영역·대시보드·Zigbee/Matter
+# 페어링은 HA 안(.storage, zigbee.db, Matter 서버)에만 있고 백업으로만 지킬 수 있다.
+# 백업 자체는 HA 가 스스로 만든다(설정 > 시스템 > 백업 의 자동 백업, 암호화). 이 역할은
+# 그 파일을 VM 밖으로 옮기기만 한다. VM 디스크가 깨져도 "HAOS 새로 설치 → 백업 올리기 →
+# 복원" 으로 돌아오게 하려는 것이다. 백업은 HA 가 암호화하므로 그 키가 있어야 복원된다.
+#
+# 접속은 HA 의 Advanced SSH & Web Terminal 앱으로 한다. 이 역할이 키를 만들고, HA 가 그
+# 키를 받지 않으면 앱 구성에 넣을 공개키를 알려 준다(README 의 홈랩 서버).
+
+homeassistant_backup_host: "{{ homeassistant_host | default('homeassistant.local') }}"
+homeassistant_backup_user: hassio
+homeassistant_backup_port: 22
+# 이 접속에만 쓰는 키. 사람 없이 돌아야 하므로 암호를 걸지 않는다. 이 키로는 HA 의 SSH
+# 앱에만 들어갈 수 있다.
+homeassistant_backup_key_path: "{{ home_path }}/.ssh/homeassistant_ed25519"
+homeassistant_backup_remote_directory: /backup
+
+homeassistant_backup_destination: >-
+  {{ ansible_facts['user_dir'] }}/Library/Mobile Documents/com~apple~CloudDocs/Backups/HomeAssistant
+
+# Mac 쪽에 남길 백업 개수. HA 의 보관 개수와 따로다(HA 쪽에서 지워져도 여기는 남는다).
+homeassistant_backup_retention: 14
+
+# 매일 도는 시각. HA 자동 백업이 끝난 뒤가 좋다. 로그인 때도 한 번 돈다.
+homeassistant_backup_hour: 6
+homeassistant_backup_minute: 0
+
+# 로그인 직후에는 VM 과 HA 가 아직 뜨는 중이다. 10번 × 60초 = 최대 10분 기다린다.
+homeassistant_backup_attempts: 10
+homeassistant_backup_retry_delay: 60
+
+homeassistant_backup_label: local.homeassistant-backup
+homeassistant_backup_script_directory: "{{ ansible_facts['user_dir'] }}/Library/Application Support/homeassistant-backup"
+homeassistant_backup_log_directory: "{{ ansible_facts['user_dir'] }}/Library/Logs/homeassistant-backup"

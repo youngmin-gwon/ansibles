@@ -1,0 +1,29 @@
+---
+argument_specs:
+  main:
+    short_description: Back up Vaultwarden data daily with a LaunchAgent
+    options:
+      vaultwarden_backup_source:
+        type: str
+      vaultwarden_backup_destination:
+        type: str
+      vaultwarden_backup_retention:
+        type: int
+      vaultwarden_backup_hour:
+        type: int
+      vaultwarden_backup_minute:
+        type: int
+      vaultwarden_backup_container:
+        type: str
+      vaultwarden_backup_docker_path:
+        type: str
+      vaultwarden_backup_attempts:
+        type: int
+      vaultwarden_backup_retry_delay:
+        type: int
+      vaultwarden_backup_label:
+        type: str
+      vaultwarden_backup_script_directory:
+        type: str
+      vaultwarden_backup_log_directory:
+        type: str

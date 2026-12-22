@@ -1,0 +1,76 @@
+---
+- name: Validate the Vaultwarden backup settings
+  ansible.builtin.assert:
+    that:
+      - vaultwarden_backup_retention | int >= 1
+      - 0 <= vaultwarden_backup_hour | int <= 23
+      - 0 <= vaultwarden_backup_minute | int <= 59
+      # 백업을 원본 안에 두면 다음 백업이 이전 백업을 다시 싸서 끝없이 커진다.
+      - not ((vaultwarden_backup_destination | trim ~ '/')
+             is match((vaultwarden_backup_source | trim ~ '/') | regex_escape))
+    fail_msg: >-
+      vaultwarden_backup_retention must be at least 1, the time must be a valid
+      hour (0-23) and minute (0-59), and the destination must not be inside
+      {{ vaultwarden_backup_source | trim }}.
+    quiet: true
+  tags: macos, vaultwarden_backup
+
+- name: Ensure the backup script, log and destination directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0700"
+  loop:
+    - "{{ vaultwarden_backup_script_directory }}"
+    - "{{ vaultwarden_backup_log_directory }}"
+    - "{{ vaultwarden_backup_destination | trim }}"
+  become: false
+  tags: macos, vaultwarden_backup
+
+- name: Install the Vaultwarden backup script
+  ansible.builtin.copy:
+    src: vaultwarden-backup.sh
+    dest: "{{ vaultwarden_backup_script_directory }}/vaultwarden-backup.sh"
+    mode: "0755"
+  register: vaultwarden_backup_script
+  become: false
+  tags: macos, vaultwarden_backup
+
+- name: Write the Vaultwarden backup launch agent
+  ansible.builtin.template:
+    src: agent.plist.j2
+    dest: "{{ service_manager_directory }}/{{ vaultwarden_backup_label }}.{{ service_file_format }}"
+    mode: "0644"
+    # 잘못된 plist 는 launchd 가 조용히 무시한다. 쓰기 전에 걸러 낸다.
+    validate: plutil -lint %s
+  register: vaultwarden_backup_plist
+  become: false
+  tags: macos, vaultwarden_backup
+
+# 파일 변화만 보면, 지난 실행이 plist 를 쓴 직후 실패했거나 누가 launchctl 로 내린
+# 상태가 영영 안 고쳐진다. 읽기만 하므로 --check 에서도 돈다.
+- name: Check whether launchd has loaded the Vaultwarden backup agent
+  ansible.builtin.command: launchctl print gui/{{ ansible_facts['user_uid'] }}/{{ vaultwarden_backup_label }}
+  register: vaultwarden_backup_loaded
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: false
+  tags: macos, vaultwarden_backup
+
+# plist 나 스크립트가 바뀌었거나 올라가 있지 않을 때만 다시 올린다. 매번 올리면 매번
+# RunAtLoad 로 백업이 하나씩 더 생기고, 실행마다 changed 가 된다.
+#
+# --check 에서는 건너뛴다. plist 가 아직 디스크에 없으면 launchd 모듈이 라벨로 파일을
+# 찾지 못하고 실패한다. 무엇이 바뀔지는 위 template 의 --diff 로 보인다.
+- name: Load the Vaultwarden backup agent
+  community.general.launchd:
+    name: "{{ vaultwarden_backup_label }}"
+    state: restarted
+  become: false
+  when:
+    - not ansible_check_mode
+    - vaultwarden_backup_plist is changed
+      or vaultwarden_backup_script is changed
+      or vaultwarden_backup_loaded.rc != 0
+  tags: macos, vaultwarden_backup
