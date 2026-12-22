@@ -1,0 +1,16 @@
+---
+- name: Ensure the remote desktop apps are installed
+  community.general.homebrew_cask:
+    name: "{{ remote_access_casks }}"
+    state: present
+    install_options:
+      # 손으로 먼저 깔아 둔 앱이 있으면 지우고 새로 받는 대신 그대로 brew 관리로 넘긴다.
+      - adopt
+  become: false
+  when: remote_access_casks | length > 0
+  tags: macos, remote_access
+
+- name: Enable Remote Login (sshd)
+  ansible.builtin.include_tasks: ssh.yml
+  when: remote_access_ssh_enabled
+  tags: macos, remote_access, privileged

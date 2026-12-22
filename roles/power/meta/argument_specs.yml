@@ -1,0 +1,8 @@
+---
+argument_specs:
+  main:
+    short_description: Keep a headless Mac awake and able to come back by itself
+    options:
+      power_settings:
+        type: dict
+        required: true

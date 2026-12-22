@@ -1,0 +1,104 @@
+---
+# 원격 로그인은 launchd 의 com.openssh.sshd 다. 시스템 설정의 스위치도 이 두 가지를
+# 바꾼다: 비활성 목록의 enabled/disabled, 그리고 system 도메인에 올라가 있는지.
+#
+# systemsetup -setremotelogin 은 쓰지 않는다. 최근 macOS 에서는 sudo 로도 "Full Disk
+# Access 가 필요하다"며 거절하고, 그 권한은 터미널 앱에 손으로 줘야 한다. launchctl 은
+# 그 권한 없이 같은 일을 한다.
+#
+# 아래 둘은 읽기만 하고 sudo 도 필요 없다. --check 에서도 돈다.
+- name: Read whether sshd is disabled in launchd
+  ansible.builtin.command: launchctl print-disabled system
+  register: remote_access_disabled
+  changed_when: false
+  check_mode: false
+  become: false
+  tags: macos, remote_access, privileged
+
+- name: Read whether sshd is loaded
+  ansible.builtin.command: launchctl print system/com.openssh.sshd
+  register: remote_access_sshd
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: false
+  tags: macos, remote_access, privileged
+
+# 시스템 설정에서 "다음 사용자만 허용"을 고르면 com.apple.access_ssh 그룹이 생기고,
+# 그 그룹에 없는 사용자는 암호가 맞아도 들어올 수 없다. sshd 만 켜고 끝내면 막상
+# 들어가려 할 때야 알게 된다. 그룹 구성은 보안 결정이라 바꾸지 않고 알려만 준다.
+- name: Read whether this user may log in over ssh
+  ansible.builtin.command: dsmemberutil checkmembership -U {{ ansible_facts['user_id'] }} -G com.apple.access_ssh
+  register: remote_access_acl
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: false
+  when: remote_access_ssh_enabled | bool
+  tags: macos, remote_access, privileged
+
+- name: Require ssh access for this user
+  ansible.builtin.assert:
+    that:
+      # 그룹이 없으면 "no such group" 으로 끝난다 — 그때는 모든 사용자가 허용된다.
+      - remote_access_acl.stdout is search('is a member') or remote_access_acl.rc != 0
+    fail_msg: >-
+      {{ ansible_facts['user_id'] }} is not in com.apple.access_ssh, so Remote Login
+      would refuse it. Add it in System Settings > General > Sharing > Remote Login >
+      Allow access for.
+    quiet: true
+  when: remote_access_ssh_enabled | bool
+  tags: macos, remote_access, privileged
+
+# 비활성 목록의 표시가 plist 의 Disabled=true 보다 우선한다. 이것만 바꾸면 다음 부팅부터
+# 켜지고, 지금 당장 켜는 건 아래 bootstrap 이 한다.
+- name: Mark sshd as enabled in launchd
+  ansible.builtin.command: launchctl enable system/com.openssh.sshd
+  become: true
+  changed_when: true
+  when:
+    - remote_access_ssh_enabled | bool
+    - remote_access_disabled.stdout is not search('"com\.openssh\.sshd"\s*=>\s*enabled')
+  tags: macos, remote_access, privileged
+
+- name: Load sshd now
+  ansible.builtin.command: launchctl bootstrap system /System/Library/LaunchDaemons/ssh.plist
+  become: true
+  changed_when: true
+  when:
+    - remote_access_ssh_enabled | bool
+    - remote_access_sshd.rc != 0
+  tags: macos, remote_access, privileged
+
+# 끄는 쪽. 비활성 표시를 남겨야 재부팅 뒤에도 다시 켜지지 않는다(시스템 설정의
+# 스위치를 끄는 것과 같다). 그다음 지금 떠 있는 것을 내린다.
+- name: Tell why sshd is left running
+  ansible.builtin.debug:
+    msg: >-
+      remote_access_ssh_enabled is false, but this run came in over ssh
+      ({{ lookup('env', 'SSH_CONNECTION') }}). Turning sshd off now would cut that
+      session, so it is left as is. Run again from the Mac itself or over RustDesk.
+  when:
+    - not (remote_access_ssh_enabled | bool)
+    - lookup('env', 'SSH_CONNECTION') | length > 0
+  tags: macos, remote_access, privileged
+
+- name: Mark sshd as disabled in launchd
+  ansible.builtin.command: launchctl disable system/com.openssh.sshd
+  become: true
+  changed_when: true
+  when:
+    - not (remote_access_ssh_enabled | bool)
+    - lookup('env', 'SSH_CONNECTION') | length == 0
+    - remote_access_disabled.stdout is search('"com\.openssh\.sshd"\s*=>\s*enabled')
+  tags: macos, remote_access, privileged
+
+- name: Stop sshd now
+  ansible.builtin.command: launchctl bootout system/com.openssh.sshd
+  become: true
+  changed_when: true
+  when:
+    - not (remote_access_ssh_enabled | bool)
+    - lookup('env', 'SSH_CONNECTION') | length == 0
+    - remote_access_sshd.rc == 0
+  tags: macos, remote_access, privileged

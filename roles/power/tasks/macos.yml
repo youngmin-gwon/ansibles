@@ -1,0 +1,39 @@
+---
+# 읽기에는 sudo 가 필요 없다. --check 에서도 실제로 읽어야 무엇이 바뀔지 보인다.
+- name: Read the current power settings
+  ansible.builtin.command: pmset -g custom
+  register: power_current
+  changed_when: false
+  check_mode: false
+  become: false
+  tags: macos, power, privileged
+
+# 전원별 구간(AC Power:, Battery Power: …)마다 "키 값" 줄이 있다. 어느 구간이든 원하는
+# 값과 다르거나 키가 아예 없으면 바꿀 대상이다. 줄 머리(^)에 붙여 찾으므로 sleep 이
+# displaysleep·disksleep 에 걸리지 않는다.
+- name: Work out which power settings differ
+  ansible.builtin.set_fact:
+    power_changes: >-
+      {{ power_settings | dict2items | selectattr('key', 'in', power_differs) | items2dict }}
+  vars:
+    power_differs: >-
+      {%- set differs = [] -%}
+      {%- for key, value in power_settings.items() -%}
+      {%-   set found = power_current.stdout
+                | regex_findall('(?m)^\s*' ~ (key | regex_escape) ~ '\s+(-?\d+)\s*$')
+                | map('int') | list -%}
+      {%-   if found | length == 0 or found | reject('equalto', value | int) | list | length > 0 -%}
+      {%-     set _ = differs.append(key) -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ differs }}
+  tags: macos, power, privileged
+
+# 다른 키만 한 번에 넘긴다. 같은 값을 다시 쓰지 않으므로 실행마다 changed 가 되지 않는다.
+- name: Apply the differing power settings
+  ansible.builtin.command:
+    argv: "{{ ['pmset', '-a'] + (power_changes.items() | flatten | map('string') | list) }}"
+  become: true
+  changed_when: true
+  when: power_changes | length > 0
+  tags: macos, power, privileged

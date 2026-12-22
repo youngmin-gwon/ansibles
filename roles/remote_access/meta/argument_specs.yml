@@ -1,0 +1,10 @@
+---
+argument_specs:
+  main:
+    short_description: Enable Remote Login (sshd) and install remote desktop apps
+    options:
+      remote_access_ssh_enabled:
+        type: bool
+      remote_access_casks:
+        type: list
+        elements: str
