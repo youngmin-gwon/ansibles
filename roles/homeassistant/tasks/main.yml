@@ -4,11 +4,6 @@
     homeassistant_directory: "{{ shared_data_directory }}/homeassistant"
   tags: unix
 
-- name: Ensure zigbee2mqtt setup completed
-  ansible.builtin.include_role:
-    name: z2m
-  tags: unix
-
 - name: Ensure matter setup completed
   ansible.builtin.include_role:
     name: matter
