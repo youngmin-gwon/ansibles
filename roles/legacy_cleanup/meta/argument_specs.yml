@@ -1,0 +1,26 @@
+---
+argument_specs:
+  main:
+    short_description: Remove Homebrew formulae, casks and launch agents that are no longer used
+    options:
+      legacy_cleanup_formulae:
+        type: list
+        elements: str
+      legacy_cleanup_launch_agents:
+        type: list
+        elements: str
+      legacy_cleanup_casks:
+        type: list
+        elements: dict
+        options:
+          name:
+            type: str
+            required: true
+          pkgs:
+            type: list
+            elements: str
+            default: []
+          launchd:
+            type: list
+            elements: str
+            default: []

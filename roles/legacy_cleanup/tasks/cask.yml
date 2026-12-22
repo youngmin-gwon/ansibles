@@ -1,0 +1,71 @@
+---
+# cask 하나(legacy_cleanup_cask)를 지운다. root 가 필요한 부분을 먼저 하고, brew 에는
+# sudo 없이 남은 기록만 지우게 한다. defaults/main.yml 참고.
+#
+# 아래 읽기는 sudo 가 필요 없고 --check 에서도 돈다.
+- name: Check which launchd jobs are loaded for {{ legacy_cleanup_cask.name }}
+  ansible.builtin.command: launchctl print {{ item.1 }}/{{ item.0 }}
+  # (라벨, 도메인) 짝. LaunchDaemon 은 system, /Library/LaunchAgents 는 사용자 세션에 올라간다.
+  loop: >-
+    {{ legacy_cleanup_cask.launchd | default([])
+       | product(['system', 'gui/' ~ ansible_facts['user_uid']]) | list }}
+  loop_control:
+    label: "{{ item.1 }}/{{ item.0 }}"
+  register: legacy_cleanup_cask_jobs
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: false
+  tags: macos, legacy_cleanup, privileged
+
+# 시스템 도메인의 작업은 root 로, 사용자 세션(gui)의 작업은 사용자로 내린다.
+- name: Unload the launchd jobs of {{ legacy_cleanup_cask.name }}
+  ansible.builtin.command: launchctl bootout {{ item.item.1 }}/{{ item.item.0 }}
+  loop: "{{ legacy_cleanup_cask_jobs.results | selectattr('rc', 'equalto', 0) | list }}"
+  loop_control:
+    label: "{{ item.item.1 }}/{{ item.item.0 }}"
+  become: "{{ item.item.1 == 'system' }}"
+  changed_when: true
+  tags: macos, legacy_cleanup, privileged
+
+- name: Remove the launchd plists of {{ legacy_cleanup_cask.name }}
+  ansible.builtin.file:
+    path: "{{ item.1 }}/{{ item.0 }}.plist"
+    state: absent
+  loop: >-
+    {{ legacy_cleanup_cask.launchd | default([])
+       | product(['/Library/LaunchDaemons', '/Library/LaunchAgents']) | list }}
+  loop_control:
+    label: "{{ item.1 }}/{{ item.0 }}.plist"
+  become: true
+  tags: macos, legacy_cleanup, privileged
+
+- name: Check which package receipts remain for {{ legacy_cleanup_cask.name }}
+  ansible.builtin.command: pkgutil --pkg-info {{ item }}
+  loop: "{{ legacy_cleanup_cask.pkgs | default([]) }}"
+  register: legacy_cleanup_cask_receipts
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: false
+  tags: macos, legacy_cleanup, privileged
+
+- name: Remove the packages of {{ legacy_cleanup_cask.name }}
+  ansible.builtin.script:
+    cmd: remove-pkg.sh {{ item.item | quote }}
+  loop: "{{ legacy_cleanup_cask_receipts.results | selectattr('rc', 'equalto', 0) | list }}"
+  loop_control:
+    label: "{{ item.item }}"
+  become: true
+  tags: macos, legacy_cleanup, privileged
+
+# 위에서 root 부분을 치웠으므로 brew 가 sudo 를 부를 일이 없다. HOMEBREW_NO_SUDO 는 그래도
+# 부르려 할 때 암호를 기다리며 멈추지 않게 한다.
+- name: Uninstall the cask {{ legacy_cleanup_cask.name }}
+  community.general.homebrew_cask:
+    name: "{{ legacy_cleanup_cask.name }}"
+    state: absent
+  environment:
+    HOMEBREW_NO_SUDO: "1"
+  become: false
+  tags: macos, legacy_cleanup, privileged

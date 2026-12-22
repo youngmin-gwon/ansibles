@@ -1,0 +1,28 @@
+---
+# 더 쓰지 않는 것을 기계에서 치운다. 목록에 데이터만 더하면 되고 태스크는 고치지 않는다.
+#
+# 목록에서 그냥 빼는 것으로는 기계에서 사라지지 않는다. 그래서 "없어야 하는 것"을 따로
+# 적는다. 이미 없으면 아무것도 하지 않으므로, 치운 뒤에도 목록에 남겨 두어도 된다(새
+# 기계에 실수로 깔려도 다시 치운다).
+#
+# 지우기 전에 다른 것이 기대고 있지 않은지 확인할 것: `brew uses --installed <formula>`.
+# 기대는 것이 있으면 이 역할이 멈춘다.
+
+# Homebrew formula. 그 formula 의 서비스(homebrew.mxcl.<이름>)도 함께 내린다.
+#
+# brew uninstall 은 돌고 있는 서비스를 내리지 않고 plist 도 지우지 않는다. 그렇게 남은
+# 에이전트는 없는 실행 파일을 KeepAlive 로 계속 다시 띄우려 한다(ser2net 이 그랬다).
+legacy_cleanup_formulae: []
+
+# formula 서비스 말고도 내릴 사용자 LaunchAgent 라벨(~/Library/LaunchAgents/<라벨>.plist).
+legacy_cleanup_launch_agents: []
+
+# Homebrew cask. .pkg 로 깔린 cask 는 root 소유 파일·LaunchDaemon 이 있어 지우는 데
+# sudo 가 필요하다. 그 부분은 이 역할이 root 로 먼저 치우고, brew 에는 sudo 없이
+# (HOMEBREW_NO_SUDO) 남은 기록만 지우게 한다. 그래서 cask 정리는 privileged 태그다.
+#
+#   name     cask 이름.
+#   pkgs     (선택) pkgutil 영수증 ID. `brew info --cask --json=v2 <이름>` 의 uninstall.pkgutil.
+#   launchd  (선택) /Library/LaunchDaemons·/Library/LaunchAgents 에 있는 라벨.
+#            uninstall.launchctl 과 그 pkg 가 깐 LaunchAgent.
+legacy_cleanup_casks: []

@@ -1,0 +1,25 @@
+---
+# 사용자 LaunchAgent 하나(legacy_cleanup_label)를 내리고 plist 를 지운다.
+- name: Check whether launchd has loaded {{ legacy_cleanup_label }}
+  ansible.builtin.command: launchctl print gui/{{ ansible_facts['user_uid'] }}/{{ legacy_cleanup_label }}
+  register: legacy_cleanup_agent
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: false
+  tags: macos, legacy_cleanup
+
+# 이 목록에 있는 건 더 쓰지 않는 것이라, 돌고 있어도 내린다(autostart 의 replaces 와 다르다).
+- name: Unload {{ legacy_cleanup_label }}
+  ansible.builtin.command: launchctl bootout gui/{{ ansible_facts['user_uid'] }}/{{ legacy_cleanup_label }}
+  become: false
+  changed_when: true
+  when: legacy_cleanup_agent.rc == 0
+  tags: macos, legacy_cleanup
+
+- name: Remove the plist of {{ legacy_cleanup_label }}
+  ansible.builtin.file:
+    path: "{{ service_manager_directory }}/{{ legacy_cleanup_label }}.{{ service_file_format }}"
+    state: absent
+  become: false
+  tags: macos, legacy_cleanup
