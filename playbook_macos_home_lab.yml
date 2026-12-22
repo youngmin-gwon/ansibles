@@ -12,11 +12,6 @@
         name: vaultwarden
       tags: server, macos, unix
 
-    - name: Configure nginx manager
-      ansible.builtin.include_role:
-        name: nginx
-      tags: server, macos, unix
-
     # 재부팅 뒤 UTM 의 Home Assistant VM 과 BlueBubbles 를 손으로 켜지 않아도 되게 한다.
     # 무엇을 켤지는 roles/autostart/defaults/main.yml 의 autostart_items 에 데이터로 적는다.
     - name: Start apps and VMs at login
