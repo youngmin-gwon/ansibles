@@ -1,4 +1,6 @@
 ---
+# 모든 기기(base)가 쓰는 경로. 예전에는 group_vars/dev 에 있었는데, 홈랩도 git/github 을
+# 갖추게 되면서 모든 기기의 값이 됐다.
 home_path: "{{ lookup('env', 'HOME') }}"
 dotfiles_directory_path: "{{ home_path }}/.config"
 

@@ -1,0 +1,24 @@
+---
+# 씨앗은 첫 실행만을 위한 것이다. Homebrew 의 uv 가 자리를 잡았으면 지운다. 다음 bootstrap
+# 은 그 uv 를 쓰므로 씨앗을 다시 받지 않는다.
+#
+# Homebrew 의 uv 가 아직 없으면(첫 실행이 중간에 실패했으면) 남겨 둔다. 그래야 다음
+# bootstrap 이 다시 받지 않고 그대로 이어 간다.
+#
+# 지금 이 플레이북을 돌리는 uv 가 바로 그 씨앗이어도 지워도 된다. 실행 중인 파일은
+# 지워져도 끝날 때까지 돌고, Python 과 .venv 는 씨앗 디렉터리 밖(~/.local/share/uv,
+# 저장소의 .venv)에 있다.
+- name: Check that Homebrew now provides uv
+  ansible.builtin.stat:
+    path: "{{ bootstrap_seed_homebrew_uv }}"
+  register: bootstrap_seed_homebrew_uv_file
+  become: false
+  tags: unix
+
+- name: Remove the one-off uv that bootstrapped this machine
+  ansible.builtin.file:
+    path: "{{ bootstrap_seed_directory }}"
+    state: absent
+  become: false
+  when: bootstrap_seed_homebrew_uv_file.stat.exists
+  tags: unix

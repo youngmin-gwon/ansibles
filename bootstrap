@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# 새 Mac 에서 이 한 줄로 시작한다. git·Homebrew·Xcode 도구가 하나도 없어도 된다.
+#
+#   curl -fsSL https://raw.githubusercontent.com/youngmin-gwon/ansibles/main/bootstrap | bash
+#
+# 이 스크립트는 Ansible 을 돌릴 수 있는 상태까지만 만든다. 나머지(Homebrew, git, 키,
+# 로그인, 서비스)는 전부 site.yml 이 하고, 그쪽은 몇 번을 돌려도 같은 상태로 수렴한다.
+# 여기서 하는 일도 모두 "없을 때만" 하므로 몇 번을 다시 돌려도 된다.
+#
+#   1. uv 준비 — Homebrew 의 uv 가 있으면 그것을 쓴다. 없으면(새 Mac) 공식 단일 바이너리를
+#      ~/.cache/ansibles/seed 에 받아 이번 실행에만 쓴다(씨앗). sudo·Homebrew 가 필요 없다.
+#      계속 쓸 uv 는 플레이북의 package_manager 역할이 Homebrew 로 깔고, 마지막 플레이가
+#      씨앗을 지운다. 그래서 uv 는 늘 Homebrew 가 관리하는 하나만 남는다.
+#   2. 저장소 받기 — https tarball. git 이 없어도 된다. 이미 있으면 건드리지 않는다.
+#   3. uv run ansible-playbook site.yml — Python 과 Ansible 은 uv 가 lock 대로 맞춘다.
+#
+# 인자를 주면 ansible-playbook 에 그대로 넘긴다. 주지 않으면 -K(sudo 암호 묻기)만 넘긴다.
+#   bootstrap --skip-tags privileged      # sudo 없이
+#   bootstrap -K --tags github --check    # 일부만, 바뀔 것만 보기
+#
+# 환경 변수
+#   ANSIBLES_DIR      저장소를 둘 곳. 기본 ~/ansibles
+#   ANSIBLES_PROFILE  hosts/hosts.yml 에 없는 기기를 어느 그룹으로 돌릴지(dev | home_lab)
+
+set -euo pipefail
+
+readonly REPOSITORY="youngmin-gwon/ansibles"
+readonly BRANCH="main"
+readonly ANSIBLES_DIR="${ANSIBLES_DIR:-$HOME/ansibles}"
+readonly LOCAL_INVENTORY="$HOME/.config/ansibles/inventory.yml"
+
+if [[ "$(uname -s)" != "Darwin" ]]; then
+  printf 'This bootstrap supports macOS only.\n' >&2
+  exit 1
+fi
+
+# 1. uv
+# 씨앗 위치는 roles/bootstrap_seed 의 bootstrap_seed_directory 와 같아야 한다.
+readonly UV_SEED_DIRECTORY="$HOME/.cache/ansibles/seed"
+if [[ -x /opt/homebrew/bin/uv ]]; then
+  uv=/opt/homebrew/bin/uv
+elif [[ -x "$UV_SEED_DIRECTORY/uv" ]]; then
+  # 앞선 첫 실행이 Homebrew 의 uv 를 깔기 전에 멈췄다. 받아 둔 씨앗을 그대로 쓴다.
+  uv="$UV_SEED_DIRECTORY/uv"
+else
+  printf 'Fetching a one-off uv into %s\n' "$UV_SEED_DIRECTORY"
+  # 셸 설정과 PATH 는 건드리지 않는다. 이번 실행에만 쓰고 플레이북이 지운다.
+  curl -LsSf https://astral.sh/uv/install.sh \
+    | env UV_INSTALL_DIR="$UV_SEED_DIRECTORY" UV_NO_MODIFY_PATH=1 sh
+  uv="$UV_SEED_DIRECTORY/uv"
+fi
+
+# 2. 저장소
+if [[ ! -f "$ANSIBLES_DIR/site.yml" ]]; then
+  printf 'Downloading %s@%s into %s\n' "$REPOSITORY" "$BRANCH" "$ANSIBLES_DIR"
+  mkdir -p "$ANSIBLES_DIR"
+  curl -fsSL "https://github.com/$REPOSITORY/archive/refs/heads/$BRANCH.tar.gz" \
+    | tar -xz -C "$ANSIBLES_DIR" --strip-components=1
+fi
+cd "$ANSIBLES_DIR"
+
+# 3. 이 기기가 누구인지
+machine="$(scutil --get LocalHostName)"
+inventory_arguments=(--inventory hosts/hosts.yml)
+
+if ! "$uv" run --quiet ansible-inventory --inventory hosts/hosts.yml --host "$machine" >/dev/null 2>&1; then
+  profile="${ANSIBLES_PROFILE:-}"
+  if [[ "$profile" != "dev" && "$profile" != "home_lab" ]]; then
+    printf '%s is not listed in hosts/hosts.yml.\n' "$machine" >&2
+    printf 'Add it there, or run again with ANSIBLES_PROFILE=dev (or home_lab).\n' >&2
+    exit 2
+  fi
+  # 저장소를 고치지 않고 이번 기기만 그 그룹에 넣는다. 계속 쓸 기기면 hosts.yml 에 올릴 것.
+  mkdir -p "$(dirname "$LOCAL_INVENTORY")"
+  printf -- '---\nall:\n  children:\n    %s:\n      hosts:\n        %s:\n' \
+    "$profile" "$machine" >"$LOCAL_INVENTORY"
+  inventory_arguments+=(--inventory "$LOCAL_INVENTORY")
+fi
+
+"$uv" run --quiet ansible-galaxy collection install --requirements-file requirements.yml >/dev/null
+
+if [[ $# -eq 0 ]]; then
+  set -- --ask-become-pass
+fi
+
+# curl | bash 로 돌면 표준 입력이 이 스크립트 자체다. 그대로 두면 sudo 암호와 pause
+# 프롬프트가 입력을 받지 못하므로 터미널에 붙여 준다.
+playbook_command=("$uv" run ansible-playbook site.yml "${inventory_arguments[@]}" --limit "$machine" "$@")
+if [[ ! -t 0 ]] && { : </dev/tty; } 2>/dev/null; then
+  exec "${playbook_command[@]}" </dev/tty
+fi
+exec "${playbook_command[@]}"

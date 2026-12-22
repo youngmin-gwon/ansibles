@@ -3,49 +3,76 @@
 macOS 개발 환경과 macOS 홈랩을 구성합니다. 저장소에는 개인 SSH/GPG
 비밀키나 Ansible Vault 암호문을 넣지 않습니다.
 
-## 처음 한 번 준비
+## 새 Mac 에서 시작하기
 
-Ansible 을 돌릴 환경만 손으로 준비합니다. 나머지는 모두 플레이북이 합니다.
+git·Homebrew·Xcode 도구가 없는 새 Mac 에서도 이 한 줄이면 됩니다.
 
 ```shell
-# Homebrew (Xcode Command Line Tools 도 함께 설치됩니다)
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-
-# Ansible 을 돌릴 Python 은 uv 가 관리합니다
-brew install uv gh
-
-# GitHub 로그인. 브라우저에 일회용 코드를 넣는 절차라 플레이북이 대신할 수 없습니다.
-gh auth login --hostname github.com --web --git-protocol ssh --skip-ssh-key \
-  --scopes admin:public_key,admin:ssh_signing_key
-
-# 고정된 Galaxy collection 설치 (requirements.yml)
-uv run ansible-galaxy collection install -r requirements.yml
+curl -fsSL https://raw.githubusercontent.com/youngmin-gwon/ansibles/main/bootstrap | bash
 ```
 
-venv 를 만들거나 활성화할 필요가 없습니다. `uv run` 이 `pyproject.toml` 과
-`uv.lock` 대로 `.venv` 를 맞춘 뒤 명령을 실행하고, 이미 맞으면 아무것도 하지
-않습니다. Python 도 uv 가 받아 온 것만 씁니다. Homebrew 의 Python 은 macOS 가
-그 병을 빌드한 버전보다 오래되면 표준 라이브러리부터 못 불러옵니다.
+`bootstrap` 은 Ansible 을 돌릴 수 있는 상태까지만 만듭니다.
 
-`gh auth login` 대신 `GH_TOKEN` 환경 변수를 넣고 플레이북을 돌려도 됩니다. gh 는 그
-값을 그대로 씁니다. 토큰을 어디서 꺼내 오는지는 저장소가 알지 않습니다.
+1. Homebrew 의 uv 가 없으면 일회용 uv 를 `~/.cache/ansibles/seed` 에 받습니다(sudo·셸 설정
+   변경 없음). `site.yml` 이 Homebrew 로 uv 를 깔고 나면 마지막 플레이가 이 폴더를 지웁니다.
+2. 저장소를 https tarball 로 `~/ansibles` 에 받습니다(git 불필요). 이미 있으면 그대로 둡니다.
+3. `uv run ansible-playbook site.yml --limit <이 기기> -K` 를 실행합니다.
 
-## 실행
+사람이 해야 하는 것은 처음 한 번뿐이고, 플레이북이 그 자리에서 멈추고 기다립니다.
+
+| 언제 | 할 일 |
+|---|---|
+| 시작 | sudo 암호(매 실행) |
+| Tailscale | 메뉴 막대에서 로그인, macOS 가 묻는 VPN 구성·시스템 확장 허용 |
+| GitHub | 다른 터미널에서 `gh auth login --web …`(화면에 나오는 명령), 코드를 로그인된 휴대폰에 입력 |
+
+두 번째 실행부터는 sudo 암호 말고는 묻지 않습니다.
+
+나머지 — Homebrew, git, 로그인, SSH 키, 서비스 — 는 모두 `site.yml` 이 합니다.
+git 이 깔리고 나면 `repository` 역할이 받아 둔 폴더를 git 체크아웃으로 바꾸고,
+GitHub SSH 키가 등록된 뒤 origin 을 SSH 로 돌립니다. 두 단계 모두 몇 번을 다시
+돌려도 같은 상태로 수렴합니다.
+
+Python 과 Ansible 은 uv 가 `pyproject.toml`·`uv.lock` 대로 맞춥니다. venv 를
+만들거나 활성화할 필요가 없고, Python 도 uv 가 받아 온 것만 씁니다. Homebrew 의
+Python 은 macOS 가 그 병을 빌드한 버전보다 오래되면 표준 라이브러리부터 못
+불러옵니다.
+
+## 기기와 역할
+
+어느 기기가 무엇을 받는지는 `hosts/hosts.yml` 이 정합니다. 호스트 이름은 그 Mac 의
+`scutil --get LocalHostName` 입니다.
+
+| 플레이 | 대상 | 역할 |
+|---|---|---|
+| 공통 | 모든 기기 | OS 설정, Homebrew, zsh, 터미널 도구, tailscale, github, git, repository |
+| dev | `dev` 그룹 | 앱 목록, Antigravity, 언어 도구, Xcode, Android |
+| home_lab | `home_lab` 그룹 | Docker, Vaultwarden, 자동 시작 등 |
+
+홈랩에만 해당하는 값(포트, 내보낼 서비스, 자동 시작 목록)은
+`group_vars/home_lab/main.yml` 에 있습니다. 그룹 변수라 개발 기기에는 따라가지
+않습니다.
+
+목록에 없는 새 기기는 그룹을 알려 주고 돌립니다. 계속 쓸 기기면 `hosts/hosts.yml`
+에 한 줄 더합니다.
 
 ```shell
-# 개발 환경 전체. sudo 암호를 한 번 묻습니다(-K).
-uv run ansible-playbook playbook_macos_dev.yml -K
+curl -fsSL https://raw.githubusercontent.com/youngmin-gwon/ansibles/main/bootstrap | ANSIBLES_PROFILE=dev bash
+```
 
-# sudo 없이. 관리자 권한이 필요한 작업(privileged 태그)은 건너뜁니다.
-uv run ansible-playbook playbook_macos_dev.yml --skip-tags privileged
+## 다시 실행하기
 
-# 홈랩
-uv run ansible-playbook playbook_macos_home_lab.yml
+저장소 안에서 `./bootstrap` 을 다시 부르면 됩니다. 인자를 주면
+`ansible-playbook` 에 그대로 넘기고, 주지 않으면 `-K` 만 넘깁니다.
+
+```shell
+./bootstrap                                  # 전체. sudo 암호를 한 번 묻습니다
+./bootstrap --skip-tags privileged           # sudo 없이
+./bootstrap -K --tags github --check --diff  # 일부만, 바뀔 내용만 보기
 ```
 
 `--skip-tags privileged` 로 건너뛰는 것은 시간대, 로그인 메시지, 디스플레이 절전,
-Xcode 초기 설정 같은 관리자 작업입니다. 일부만 돌리려면 `--tags github` 처럼 역할
-태그를 쓰고, 바뀔 내용만 보려면 `--check --diff` 를 붙입니다.
+Xcode 초기 설정 같은 관리자 작업입니다.
 
 ### GitHub SSH 키
 
@@ -54,8 +81,8 @@ Xcode 초기 설정 같은 관리자 작업입니다. 일부만 돌리려면 `--
 - `~/.ssh/github_auth_ed25519` — GitHub 인증 키로 등록, `~/.ssh/config` 에 사용
 - `~/.ssh/github_signing_ed25519` — GitHub 서명 키로 등록, 커밋·태그 서명에 사용
 
-키가 없으면 새로 만들고, 그때 한 번 암호를 묻습니다. 암호는 macOS 키체인에
-저장되어 다시 묻지 않고, 로그인할 때 LaunchAgent 가 두 키를 에이전트로 올립니다.
+키가 없으면 무작위 암호로 새로 만듭니다. 암호는 사람이 알 필요가 없고 macOS 키체인에만
+저장되어 묻지 않으며, 로그인할 때 LaunchAgent 가 두 키를 에이전트로 올립니다.
 키가 이미 GitHub 에 등록돼 있으면 등록 단계는 아무것도 하지 않습니다. 예전 구성의
 `~/.ssh/github_ed25519` 가 있으면 인증 키로 이름만 옮깁니다. 비밀키는 Git 에
 들어가지 않습니다.
@@ -64,86 +91,132 @@ Ansible Vault 는 쓰지 않으므로 `-J`/`--ask-vault-pass` 는 필요 없습�
 
 ## 비밀값
 
-비밀값은 저장소에 두지 않습니다(`roles/*/vars/main.yml` 같은 평문 파일도 쓰지
-않습니다). 역할은 이름만 알고, 값은 `lookup('secret', '<이름>')`
-(`plugins/lookup/secret.py`)이 실행할 때 찾아 옵니다. 순서는 다음과 같고 처음
-찾은 값을 씁니다.
+비밀값은 저장소에 두지 않습니다. 원본은 Vaultwarden 금고에 있고, **플레이북은 금고를
+열지 않습니다.** Vaultwarden 은 홈랩 위에서 tailnet 으로만 열려 있어서, 새 Mac 은 금고에
+닿기 전이고 홈랩을 다시 세울 때는 금고가 아직 없습니다. 플레이북이 금고에 기대면 그
+순서가 꼬입니다.
 
-1. `--extra-vars` — 넘기면 lookup 자체가 평가되지 않으므로 언제나 이깁니다.
-2. 환경 변수 `ANSIBLES_SECRET_<이름 대문자>` — 한 번만 다른 값으로 돌릴 때.
-3. Bitwarden/Vaultwarden — `bw` 가 설치돼 있고 잠금 해제돼 있을 때만.
-4. `~/.config/ansibles/secrets.yml` — `bw` 가 없는 환경을 위한 저장소 밖 파일.
+그래서 오래 보관해야 하는 토큰을 만들지 않는 쪽을 택했습니다.
 
-`bw` 가 없거나 로그인 전이면 Bitwarden 은 조용히 건너뜁니다(설치돼 있는데
-잠겨 있으면 경고만 남깁니다). 특정 비밀번호 관리자가 없다고 플레이북이 막히지
-않게 하려는 것입니다. 값이 없으면 그 값을 쓰는 기능만 꺼지고, 반드시 필요한
-값(`required=true`)일 때만 어디를 찾아봤는지 적고 실패합니다. 값은 로그에
-남지 않습니다.
+- gh·Tailscale 은 토큰 대신 기기마다 처음 한 번 브라우저로 로그인합니다. 금고에 넣어 두면
+  repo 권한 토큰과 90일마다 만료되는 Tailscale 인증 키를 계속 바꿔 넣어야 하고, 새면 피해가 큽니다.
+- 장비 SSH 키는 기기마다 새로 만들어 등록합니다. 잃어버리면 다시 만들면 됩니다.
+- 세션 키나 토큰을 키체인에 따로 남기지 않습니다. gh 는 스스로 키체인에 토큰을 두고, SSH 키의
+  무작위 암호는 `ssh-add --apple-use-keychain` 으로 키체인에 들어갑니다(키를 잃으면 새로 만들면
+  되는 사본입니다).
 
-Bitwarden 에서는 `ansibles` 라는 항목 하나(보안 메모 등)에 비밀값마다 숨김(Hidden)
-사용자 지정 필드를 하나씩 둡니다. 필드 이름이 곧 비밀 이름입니다.
+남는 비밀값은 홈랩의 `vaultwarden_admin_token` 하나입니다. 역할은 이름만 알고 값은
+`lookup('secret', '<이름>')`(`plugins/lookup/secret.py`)이 실행할 때 찾습니다. 처음 찾은 값을 씁니다.
 
-```shell
-bw login                                  # 기기당 한 번
-export BW_SESSION="$(bw unlock --raw)"    # 실행하는 셸마다
-bw sync                                   # 웹에서 방금 고친 값을 반영할 때
-uv run ansible-playbook playbook_macos_home_lab.yml
-```
-
-`bw` 를 쓰지 않는 기계에서는 같은 이름을 키로 파일에 둡니다.
+1. `--extra-vars` — 넘기면 lookup 자체가 평가되지 않습니다.
+2. 환경 변수 `ANSIBLES_SECRET_<이름 대문자>`
+3. `bw` — 실행 전에 직접 `export BW_SESSION="$(bw unlock --raw)"` 해 둔 경우에만. 항목 `ansibles` 의
+   숨김 사용자 지정 필드(필드 이름 = 비밀 이름)
+4. `~/.config/ansibles/secrets.yml`(0600) — 보통은 여기에 둡니다.
 
 ```shell
 install -m 600 /dev/null ~/.config/ansibles/secrets.yml
 ```
 
 ```yaml
+# 원문 토큰은 금고에 두고, 여기에는 `vaultwarden hash` 로 만든 해시만 둡니다.
+# 해시는 컨테이너 환경 변수에도 들어가는 값이라 새로 노출되는 것이 없습니다.
 vaultwarden_admin_token: "$argon2id$..."
 ```
 
-새 비밀값이 필요한 역할은 defaults 에 한 줄만 씁니다. 항목·필드 이름이 다르면
-`bitwarden_item=`, `field=` 로 바꿀 수 있고, 공급자 순서는
-`ANSIBLES_SECRET_PROVIDERS=bitwarden,file` 처럼 바꿉니다.
+값이 없으면 그 값을 쓰는 기능만 꺼집니다(관리자 페이지가 꺼진 채로 뜹니다). 반드시 필요한
+값(`required=true`)일 때만 어디를 찾아봤는지 적고 실패합니다. 값은 로그에 남지 않습니다.
 
 ```yaml
 foo_api_key: "{{ lookup('secret', 'foo_api_key') }}"                  # 없으면 ""
 bar_token: "{{ lookup('secret', 'bar_token', required=true) }}"       # 없으면 실패
 ```
 
+### 금고 밖에 따로 둘 것
+
+금고가 자기 열쇠를 품고 있으면 홈랩·휴대폰이 함께 안 될 때 빠져나올 길이 없습니다.
+아래는 종이나 오프라인 사본으로 금고 밖에도 둡니다.
+
+- Vaultwarden 마스터 암호와 금고 2단계 인증의 복구 코드
+- GitHub 복구 코드
+- Home Assistant 백업 암호화 키(금고에도 두되, 사본 하나는 밖에)
+
 ## Vaultwarden 관리자 페이지
 
 관리자 페이지는 `vaultwarden_admin_token` 이 있을 때만 켜지고, 없으면 꺼진 채로
-서버만 뜹니다. 토큰은 위의 비밀값 순서대로 찾으므로 Bitwarden `ansibles` 항목에
-`vaultwarden_admin_token` 필드를 두면 됩니다. 토큰은 최소 32자 이상이어야 하며
-가능하면 `vaultwarden hash`로 생성한 Argon2 PHC 문자열을 사용합니다.
+서버만 뜹니다. 토큰은 위의 비밀값 순서대로 찾으므로 보통은
+`~/.config/ansibles/secrets.yml` 에 둡니다. `vaultwarden hash` 로 만든 Argon2 PHC
+문자열을 쓰고, 원문 토큰은 금고에 보관합니다.
 
-Vaultwarden 은 이 기계에서 돌기 때문에, 처음 설치할 때는 꺼낼 Bitwarden 이 아직
-없습니다. 그래서 토큰은 필수가 아닙니다. 첫 실행은 관리자 페이지 없이 서버를
-띄우고, 계정을 만들어 토큰을 넣은 뒤 다시 실행하면 켜집니다. `bw` 는 로컬에
-동기화된 사본을 읽으므로 이후에는 Vaultwarden 이 잠시 내려가 있어도 값을 찾습니다.
+토큰이 필수가 아닌 것은 일부러입니다. 홈랩을 새로 세울 때는 금고가 아직 없으므로 첫
+실행은 관리자 페이지 없이 서버를 띄우고, 백업을 복원하거나 계정을 만든 뒤 파일을 두고
+다시 실행하면 켜집니다.
 
 토큰이 있어도 끄고 싶다면 `--extra-vars vaultwarden_admin_enabled=false` 를
 넘깁니다. 예전처럼 extra vars 파일로 넘기는 방법도 그대로 동작합니다.
 
 ```shell
-uv run ansible-playbook playbook_macos_home_lab.yml \
-  --extra-vars '@~/.config/ansibles/vaultwarden.yml'
+./bootstrap -K --extra-vars '@~/.config/ansibles/vaultwarden.yml'
 ```
+
+## 홈랩 서버 (home_lab)
+
+화면 없이 도는 Mac mini 가 재부팅·정전 뒤에도 사람 손 없이 원래 상태로 돌아오게 합니다.
+
+| 역할 | 하는 일 |
+| --- | --- |
+| `legacy_cleanup` | 더 쓰지 않는 formula·cask·LaunchAgent 를 지웁니다(ser2net, XQuartz). 목록은 `group_vars/home_lab/main.yml` |
+| `power` | `pmset` 으로 잠자기 끔(sleep 0), 정전 뒤 자동 켜짐(autorestart 1), Wake on LAN(womp 1). 다른 값만 바꿉니다 |
+| `remote_access` | RustDesk 를 깔고, 원격 로그인(sshd)은 꺼 둡니다. 필요할 때만 `remote_access_ssh_enabled: true` |
+| `docker` · `vaultwarden` | colima 와 Vaultwarden 컨테이너 |
+| `vaultwarden_backup` | Vaultwarden 데이터를 매일 04:30 과 로그인 때 iCloud Drive 의 `Backups/Vaultwarden` 에 백업(최근 30개) |
+| `autostart` | 로그인 때 colima·Home Assistant VM·BlueBubbles 를 켜고, 5분마다 살아 있는지 봅니다 |
+| `homeassistant_backup` | HA 가 만든 백업을 매일 06:00 과 로그인 때 SSH 로 받아 iCloud Drive 의 `Backups/HomeAssistant` 에 둡니다(최근 14개) |
+
+`power`, sshd 켜고 끄기, cask 지우기는 관리자 권한이 필요합니다(`privileged` 태그, `-K`).
+`--skip-tags privileged` 로 돌리면 이 셋은 건너뜁니다.
+
+손으로 한 번 해야 하는 것
+
+- 자동 로그인: 시스템 설정 > 사용자 및 그룹(FileVault 는 꺼져 있어야 합니다). `autostart` 는 확인만 합니다.
+- RustDesk 의 손쉬운 사용·화면 기록 권한, UTM 자동화 권한(처음 한 번).
+- 원격 접속은 RustDesk 로 합니다. sshd 를 켜면 LAN 에도 열리므로 꺼 두고, Tailscale SSH 는 macOS GUI 앱이 지원하지 않습니다.
+
+Vaultwarden 복원
+
+1. `docker stop vaultwarden`
+2. `~/Library/Application Support/Vaultwarden` 의 `db.sqlite3`, `db.sqlite3-wal`, `db.sqlite3-shm` 을 치웁니다.
+3. 백업 묶음을 그 자리에 풉니다: `tar -xzf vaultwarden-YYYYmmdd-HHMMSS.tar.gz -C ~/Library/Application\ Support/Vaultwarden`
+4. `docker start vaultwarden`
+
+Home Assistant 복원
+
+HA 설정 중 코드로 옮길 수 있는 것은 아주 적고(자동화 몇 개), 연동·기기·영역·Zigbee/Matter
+페어링은 HA 안에만 있습니다. 그래서 HA 는 백업으로 지킵니다.
+
+1. HA 에서 자동 백업을 켭니다(설정 > 시스템 > 백업, 매일, 암호화). 암호화 키는 금고와 금고 밖에 둡니다.
+2. HA 에 Advanced SSH & Web Terminal 앱을 깔고, 플레이북이 출력하는 구성(공개키 포함)을 넣습니다.
+   `sftp` 는 `false` 로 둡니다(켜면 root 로만 접속됩니다).
+3. 복원: UTM 에 HAOS 를 새로 설치하고, 첫 화면의 "백업에서 복원"에서 iCloud Drive 의 `.tar` 를 올리고
+   암호화 키를 넣습니다.
+
+로그: `~/Library/Logs/vaultwarden-backup/`, `~/Library/Logs/homeassistant-backup/`, `~/Library/Logs/autostart/`
 
 ## 재부팅 뒤 자동 시작 (autostart)
 
-홈랩 플레이북의 `autostart` 역할은 로그인할 때 UTM 의 Home Assistant VM 과
+홈랩 플레이의 `autostart` 역할은 로그인할 때 UTM 의 Home Assistant VM 과
 BlueBubbles 를 켭니다. 이미 켜져 있으면 아무것도 하지 않습니다. 이 기계는
 자동 로그인 + 정전 후 자동 재시작(`pmset autorestart 1`)이 켜져 있어야 하며,
 역할이 이를 확인만 하고 꺼져 있으면 실패합니다(바꾸지는 않습니다).
 
 ```shell
-uv run ansible-playbook playbook_macos_home_lab.yml --tags autostart
+./bootstrap --tags autostart
 ```
 
 항목마다 `~/Library/LaunchAgents/local.autostart.<name>.plist` 가 생기고, 모두
 `~/Library/Application Support/autostart/autostart.sh` 를 부릅니다. 기록은
 `~/Library/Logs/autostart/<name>.log` 에 남습니다. 새 항목은
-`playbook_macos_home_lab.yml` 의 `autostart_items` 에 데이터만 더하면 됩니다. 키
+`group_vars/home_lab/main.yml` 의 `autostart_items` 에 데이터만 더하면 됩니다. 키
 설명은 `roles/autostart/defaults/main.yml` 에 있습니다.
 
 ```yaml
@@ -180,15 +253,15 @@ tailnet 안에서만 보이고(Funnel 은 쓰지 않음), HTTPS 인증서는 tai
 있는지 확인하고, 적어 둔 목록과 지금 상태를 비교해서 다른 것만 고칩니다.
 
 ```sh
-uv run ansible-playbook playbook_macos_home_lab.yml --tags tailscale --check --diff   # 무엇이 바뀔지
-uv run ansible-playbook playbook_macos_home_lab.yml --tags tailscale
+./bootstrap --tags tailscale --check --diff   # 무엇이 바뀔지
+./bootstrap --tags tailscale
 ```
 
 로그인은 플레이북이 하지 않습니다. 브라우저를 거쳐야 하므로, 처음 한 번
 메뉴 막대의 Tailscale 아이콘에서 로그인하거나 `tailscale up` 을 실행합니다.
 로그인이 안 돼 있으면 역할이 방법을 알려 주고, 내보낼 것이 있으면 멈춥니다.
 
-새 서비스는 `playbook_macos_home_lab.yml` 의 `tailscale_serve` 에 항목을
+새 서비스는 `group_vars/home_lab/main.yml` 의 `tailscale_serve` 에 항목을
 하나 더합니다.
 
 ```yaml
@@ -202,7 +275,7 @@ uv run ansible-playbook playbook_macos_home_lab.yml --tags tailscale
 실행할 때마다 알려만 줍니다. 닫으려면 `-e tailscale_serve_prune=true` 로
 한 번 돌리거나, 손으로 `tailscale serve --https=<port> off` 를 실행합니다.
 
-여러 역할이 함께 알아야 하는 포트·호스트는 홈랩 플레이북 맨 위 `vars` 에 한 번만
+여러 역할이 함께 알아야 하는 포트·호스트는 `group_vars/home_lab/main.yml` 에 한 번만
 적습니다(`vaultwarden_host_port`, `homeassistant_tailnet_port` 등). Vaultwarden 의
 `DOMAIN` 은 적어 두지 않고 실행할 때 `tailscale status` 에서 읽은 이 기계의 tailnet
 이름으로 만듭니다. tailnet 이름을 바꾸면 플레이북을 한 번 다시 돌리면 따라갑니다.

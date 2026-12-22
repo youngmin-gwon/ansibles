@@ -1,0 +1,10 @@
+---
+# 이 저장소 자신. bootstrap 은 git 이 없는 새 Mac 에서도 돌아야 해서 https tarball 로
+# 받아 푼다. 그러면 .git 이 없어 pull 도 커밋도 못 하므로, git 이 깔린 뒤 이 역할이
+# 그 자리를 git 체크아웃으로 바꾼다.
+repository_path: "{{ playbook_dir }}"
+repository_branch: main
+# 처음 받아 올 때는 인증이 필요 없는 https 를 쓰고, github 역할이 SSH 키를 등록한 뒤에는
+# push 할 수 있게 SSH 로 바꿔 둔다.
+repository_fetch_url: https://github.com/youngmin-gwon/ansibles.git
+repository_remote_url: "git@{{ github_host | default('github.com') }}:youngmin-gwon/ansibles.git"

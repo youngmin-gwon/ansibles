@@ -1,0 +1,5 @@
+---
+# bootstrap 이 Ansible 을 처음 돌리려고 받아 두는 임시 uv(씨앗). bootstrap 의
+# UV_SEED_DIRECTORY 와 같은 곳이어야 한다.
+bootstrap_seed_directory: "{{ home_path }}/.cache/ansibles/seed"
+bootstrap_seed_homebrew_uv: /opt/homebrew/bin/uv
