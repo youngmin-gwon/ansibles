@@ -1,7 +1,7 @@
 ---
 git_github_name: Youngmin Gwon
 git_github_email: youngmin.gwon@gmail.com
-# 경로 자체는 group_vars/dev 에 있다. github 역할과 provision 도 같은 키를 쓰기 때문이다.
+# 경로 자체는 group_vars/dev 에 있다. github 역할도 같은 키를 쓰기 때문이다.
 git_github_ssh_auth_key_path: "{{ github_ssh_auth_key_path }}"
 git_github_ssh_signing_key_path: "{{ github_ssh_signing_key_path }}"
 git_github_ssh_signing_public_key_path: "{{ github_ssh_signing_public_key_path }}"

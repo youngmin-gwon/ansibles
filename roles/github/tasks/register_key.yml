@@ -8,10 +8,13 @@
   tags: unix
 
 # admin:public_key / admin:ssh_signing_key scope 가 없으면 여기서 실패한다. gh 가 직접
-# "gh auth refresh -h github.com -s ..." 를 안내하고, ./provision 이 그 refresh 를 대신 한다.
+# "gh auth refresh -h github.com -s ..." 를 안내한다. account.yml 이 미리 확인해 두지만
+# GH_TOKEN 의 fine-grained 토큰은 거기서 걸러지지 않는다.
 - name: List the keys already registered with GitHub | {{ github_device_key.type }}
   ansible.builtin.command: gh api --paginate {{ github_device_key.endpoint }} --jq .[].key
   register: github_registered_keys
+  # 상태를 읽기만 하므로 --check 에서도 실행한다. 건너뛰면 뒤의 판단이 빈 값으로 어긋난다.
+  check_mode: false
   changed_when: false
   become: false
   tags: unix
@@ -22,6 +25,8 @@
 - name: Read the fingerprint of the device key | {{ github_device_key.type }}
   ansible.builtin.command: ssh-keygen -lf {{ github_device_key.public_key_path }} -E sha256
   register: github_key_fingerprint
+  # 상태를 읽기만 하므로 --check 에서도 실행한다. 건너뛰면 뒤의 판단이 빈 값으로 어긋난다.
+  check_mode: false
   changed_when: false
   become: false
   tags: unix

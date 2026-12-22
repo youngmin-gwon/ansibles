@@ -1,0 +1,166 @@
+---
+# 장비 키 하나(github_device_key)에 대해 다음을 보장한다. 이미 그렇다면 아무것도 바꾸지
+# 않고, 암호도 묻지 않는다.
+#   - 암호가 걸린 ed25519 키와 공개키가 있다
+#   - 그 암호가 macOS 키체인에 있고, 키가 지금 에이전트에 올라가 있다
+- name: Move the legacy single-purpose key into place | {{ github_device_key.purpose }}
+  ansible.builtin.command:
+    cmd: mv {{ (github_device_key.legacy_private_key_path ~ item) | quote }} {{ (github_device_key.private_key_path ~ item) | quote }}
+    creates: "{{ github_device_key.private_key_path ~ item }}"
+    removes: "{{ github_device_key.legacy_private_key_path ~ item }}"
+  loop: ["", ".pub"]
+  when: github_device_key.legacy_private_key_path | length > 0
+  become: false
+  tags: unix
+
+- name: Check whether the key exists | {{ github_device_key.purpose }}
+  ansible.builtin.stat:
+    path: "{{ github_device_key.private_key_path }}"
+  register: github_device_key_file
+  become: false
+  tags: unix
+
+- name: Ask for a passphrase for the new key | {{ github_device_key.purpose }}
+  ansible.builtin.pause:
+    prompt: >-
+      {{ github_device_key.private_key_path }} 를 새로 만듭니다. 이 키에 걸 암호를 입력하세요
+      (화면에 보이지 않습니다. 키체인에 저장되어 다시 묻지 않습니다)
+    echo: false
+  register: github_new_key_passphrase
+  # --check 에서는 키를 만들지 않으므로 암호도 묻지 않는다.
+  when:
+    - not github_device_key_file.stat.exists
+    - not ansible_check_mode
+  tags: unix
+
+- name: Require a non-empty passphrase for the new key | {{ github_device_key.purpose }}
+  ansible.builtin.assert:
+    that:
+      - github_new_key_passphrase.user_input | length >= 8
+    fail_msg: 키 암호는 8자 이상이어야 합니다.
+    quiet: true
+  no_log: true
+  when:
+    - not github_device_key_file.stat.exists
+    - not ansible_check_mode
+  tags: unix
+
+- name: Create the key | {{ github_device_key.purpose }}
+  community.crypto.openssh_keypair:
+    path: "{{ github_device_key.private_key_path }}"
+    type: ed25519
+    passphrase: "{{ github_new_key_passphrase.user_input | default('') }}"
+    comment: "{{ git_github_email | default(ansible_facts['user_id']) }} {{ github_device_key.purpose }}"
+    mode: "0600"
+  no_log: true
+  when: not github_device_key_file.stat.exists
+  become: false
+  tags: unix
+
+- name: Check that the public key sits next to the private key | {{ github_device_key.purpose }}
+  ansible.builtin.stat:
+    path: "{{ github_device_key.private_key_path }}.pub"
+  register: github_device_public_key_file
+  become: false
+  tags: unix
+
+- name: Require the public key | {{ github_device_key.purpose }}
+  ansible.builtin.assert:
+    that:
+      - github_device_public_key_file.stat.exists
+    fail_msg: >-
+      {{ github_device_key.private_key_path }}.pub 이 없습니다. 아래로 다시 만드세요(암호를 묻습니다).
+      ssh-keygen -y -f {{ github_device_key.private_key_path }} > {{ github_device_key.private_key_path }}.pub
+    quiet: true
+  tags: unix
+
+# 빈 암호로 열리면 실패다. 이 키는 GitHub 에 push 하고 커밋에 서명하는 권한 그 자체다.
+- name: Check that the key cannot be opened without a passphrase | {{ github_device_key.purpose }}
+  ansible.builtin.command: ssh-keygen -y -P "" -f {{ github_device_key.private_key_path | quote }}
+  register: github_empty_passphrase_check
+  # 상태를 읽기만 하므로 --check 에서도 실행한다. 건너뛰면 뒤의 판단이 빈 값으로 어긋난다.
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  no_log: true
+  become: false
+  tags: unix
+
+- name: Require a passphrase on the key | {{ github_device_key.purpose }}
+  ansible.builtin.assert:
+    that:
+      - github_empty_passphrase_check.rc != 0
+    fail_msg: >-
+      {{ github_device_key.private_key_path }} 에 암호가 없습니다. 아래로 암호를 거세요.
+      ssh-keygen -p -f {{ github_device_key.private_key_path }}
+    quiet: true
+  tags: unix
+
+- name: Read the fingerprint of the key | {{ github_device_key.purpose }}
+  ansible.builtin.command: ssh-keygen -lf {{ (github_device_key.private_key_path ~ '.pub') | quote }} -E sha256
+  register: github_device_key_fingerprint
+  # 상태를 읽기만 하므로 --check 에서도 실행한다. 건너뛰면 뒤의 판단이 빈 값으로 어긋난다.
+  check_mode: false
+  changed_when: false
+  become: false
+  tags: unix
+
+- name: Remember the fingerprint of the key | {{ github_device_key.purpose }}
+  ansible.builtin.set_fact:
+    github_device_key_sha256: "{{ github_device_key_fingerprint.stdout.split()[1] }}"
+  tags: unix
+
+- name: List the keys loaded in the agent | {{ github_device_key.purpose }}
+  ansible.builtin.command: ssh-add -l -E sha256
+  register: github_agent_keys
+  # 상태를 읽기만 하므로 --check 에서도 실행한다. 건너뛰면 뒤의 판단이 빈 값으로 어긋난다.
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  become: false
+  tags: unix
+
+# 에이전트에 없으면 먼저 키체인의 암호로 올려 본다. SSH_ASKPASS 를 /usr/bin/false 로
+# 두면 키체인에 암호가 없을 때 묻지 않고 바로 실패하므로, 그때만 사람에게 묻는다.
+- name: Load the key from the keychain | {{ github_device_key.purpose }}
+  ansible.builtin.command: ssh-add --apple-use-keychain {{ github_device_key.private_key_path | quote }}
+  environment:
+    SSH_ASKPASS: /usr/bin/false
+    SSH_ASKPASS_REQUIRE: force
+  register: github_keychain_load
+  when: github_device_key_sha256 not in github_agent_keys.stdout
+  changed_when: github_keychain_load.rc == 0
+  failed_when: false
+  become: false
+  tags: unix
+
+- name: Ask for the key passphrase to store it in the keychain | {{ github_device_key.purpose }}
+  ansible.builtin.pause:
+    prompt: >-
+      {{ github_device_key.private_key_path }} 의 암호가 키체인에 없습니다. 암호를 입력하세요
+      (화면에 보이지 않습니다. 키체인에 저장되어 다시 묻지 않습니다)
+    echo: false
+  register: github_existing_key_passphrase
+  when:
+    - github_device_key_sha256 not in github_agent_keys.stdout
+    - github_keychain_load.rc | default(1) != 0
+    - github_device_key_file.stat.exists
+    - not ansible_check_mode
+  tags: unix
+
+- name: Store the passphrase in the keychain and load the key | {{ github_device_key.purpose }}
+  ansible.builtin.command: ssh-add --apple-use-keychain {{ github_device_key.private_key_path | quote }}
+  environment:
+    SSH_ASKPASS: "{{ role_path }}/files/askpass.sh"
+    SSH_ASKPASS_REQUIRE: force
+    GITHUB_SSH_KEY_PASSPHRASE: >-
+      {{ github_existing_key_passphrase.user_input | default('')
+         if github_device_key_file.stat.exists
+         else github_new_key_passphrase.user_input | default('') }}
+  when:
+    - github_device_key_sha256 not in github_agent_keys.stdout
+    - github_keychain_load.rc | default(1) != 0
+  changed_when: true
+  no_log: true
+  become: false
+  tags: unix

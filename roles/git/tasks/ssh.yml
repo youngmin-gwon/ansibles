@@ -9,13 +9,13 @@
   become: false
   tags: unix
 
-- name: Require the provision-created per-device GitHub SSH keys
+- name: Require the per-device GitHub SSH keys created by the github role
   ansible.builtin.assert:
     that:
       - item.stat.exists
       - item.stat.isreg
     fail_msg: >-
-      {{ item.item }} is missing. Run ./provision mac-dev so the key is generated
+      {{ item.item }} is missing. Run the playbook with the github role so the key is generated
       locally and registered with GitHub.
     quiet: true
   loop: "{{ ssh_key_files.results }}"
@@ -85,7 +85,7 @@
 # 어떤 ssh 접속에도 쓰이지 않으므로 재부팅 뒤 에이전트에 없다. 그러면 커밋이
 # "Couldn't find key in agent" 로 실패한다.
 #
-# 로그인할 때 키체인에 암호가 저장된 키를 모두 에이전트로 올린다. provision 이
+# 로그인할 때 키체인에 암호가 저장된 키를 모두 에이전트로 올린다. github 역할이
 # ssh-add --apple-use-keychain 으로 암호를 넣어 두었으므로 묻는 창은 뜨지 않는다.
 - name: Load keychain-stored SSH keys into the agent at login
   ansible.builtin.template:

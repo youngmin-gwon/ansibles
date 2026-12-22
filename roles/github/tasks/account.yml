@@ -1,10 +1,15 @@
 ---
-# gh auth login 은 브라우저를 여는 대화형 절차라 여기서 대신할 수 없다. provision 이
-# 플레이북보다 먼저 한 번 처리하고, 토큰은 macOS 키체인에 남아 그 뒤로는 묻지 않는다.
-# 여기서는 상태만 보고, 안 되어 있으면 무엇을 해야 하는지 분명히 알려 준다.
+# gh auth login 은 브라우저에 일회용 코드를 넣는 대화형 절차라, 출력을 가로채는 Ansible
+# 안에서는 그 코드를 사람에게 보여 줄 수 없다. 기계당 한 번 손으로 하고(README), 토큰은
+# macOS 키체인에 남아 그 뒤로는 묻지 않는다. 여기서는 상태만 보고, 안 되어 있으면 무엇을
+# 해야 하는지 분명히 알려 준다.
+#
+# 자동화가 필요하면 GH_TOKEN 을 넣고 플레이북을 돌리면 된다. gh 는 그 값을 그대로 쓴다.
 - name: Check whether the GitHub CLI is authenticated
   ansible.builtin.command: gh auth status --hostname {{ github_host }}
   register: github_auth_status
+  # 상태를 읽기만 하므로 --check 에서도 실행한다. 건너뛰면 뒤의 판단이 빈 값으로 어긋난다.
+  check_mode: false
   changed_when: false
   failed_when: false
   become: false
@@ -22,9 +27,33 @@
     quiet: true
   tags: unix
 
+# 키를 목록에 올리고 지우려면 이 두 scope 가 있어야 한다. gh auth login 의 기본 scope
+# (repo, read:org, gist)에는 없고, --skip-ssh-key 로 로그인하면 admin:public_key 조차
+# 받지 않는다. 없으면 아래 gh api user/keys 가 404 로 죽으므로 미리 알려 준다.
+#
+# GH_TOKEN 의 fine-grained 토큰은 scope 줄을 보여 주지 않는다. 그때는 확인하지 않고,
+# 모자라면 gh api 의 오류가 무엇이 빠졌는지 말해 준다.
+- name: Require the scopes needed to manage SSH keys
+  ansible.builtin.assert:
+    that:
+      - github_missing_scopes | length == 0
+    fail_msg: >-
+      gh 토큰에 {{ github_missing_scopes | join(', ') }} scope 가 없습니다. 아래를 한 번만
+      실행하세요. 기존 scope 는 그대로 두고 빠진 것만 더합니다.
+      gh auth refresh --hostname {{ github_host }} --scopes {{ github_missing_scopes | join(',') }}
+    quiet: true
+  vars:
+    github_status_text: "{{ github_auth_status.stdout ~ github_auth_status.stderr }}"
+    github_missing_scopes: >-
+      {{ github_required_scopes | reject('in', github_status_text) | list
+         if 'Token scopes:' in github_status_text else [] }}
+  tags: unix
+
 - name: Check which git protocol the GitHub CLI uses
   ansible.builtin.command: gh config get git_protocol --host {{ github_host }}
   register: github_git_protocol
+  # 상태를 읽기만 하므로 --check 에서도 실행한다. 건너뛰면 뒤의 판단이 빈 값으로 어긋난다.
+  check_mode: false
   changed_when: false
   failed_when: false
   become: false
@@ -37,9 +66,29 @@
   become: false
   tags: unix
 
+# 장비 키를 만들고 키체인·에이전트에 넣는다. 암호는 필요할 때만 묻는다 — 키를 새로
+# 만들 때, 그리고 키체인에 그 키의 암호가 없을 때. 그 밖에는 몇 번을 돌려도 묻지 않는다.
+- name: Ensure the per-device GitHub SSH keys
+  ansible.builtin.include_tasks: device_key.yml
+  loop:
+    - purpose: authentication
+      private_key_path: "{{ github_ssh_auth_key_path }}"
+      # 예전 구성은 키 하나(github_ed25519)를 두 용도로 썼다. 이미 인증용으로 등록돼
+      # 있으니 인증 키로 이름만 옮긴다.
+      legacy_private_key_path: "{{ home_path }}/.ssh/github_ed25519"
+    - purpose: signing
+      private_key_path: "{{ github_ssh_signing_key_path }}"
+      legacy_private_key_path: ""
+  loop_control:
+    loop_var: github_device_key
+    label: "{{ github_device_key.purpose }}"
+  tags: unix
+
 - name: Name the keys after this machine
   ansible.builtin.command: scutil --get ComputerName
   register: github_computer_name
+  # 상태를 읽기만 하므로 --check 에서도 실행한다. 건너뛰면 뒤의 판단이 빈 값으로 어긋난다.
+  check_mode: false
   changed_when: false
   failed_when: false
   become: false
@@ -67,6 +116,8 @@
     ssh -T -o IdentitiesOnly=yes -o BatchMode=yes
     -i {{ github_ssh_auth_key_path }} git@{{ github_host }}
   register: github_ssh_check
+  # 상태를 읽기만 하므로 --check 에서도 실행한다. 건너뛰면 뒤의 판단이 빈 값으로 어긋난다.
+  check_mode: false
   changed_when: false
   failed_when: false
   become: false
