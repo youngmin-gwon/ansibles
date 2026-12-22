@@ -1,6 +1,6 @@
 # Ansible 을 돌리는 Python 환경. uv 가 이 파일과 uv.lock 대로 .venv 를 맞춘다.
 #
-#   uv run ansible-playbook playbook_macos_dev.yml -K
+#   ./bootstrap   (= uv run ansible-playbook site.yml --limit <이 기기> -K)
 #
 # venv 를 만들거나 활성화할 필요가 없다. uv run 이 매번 .venv 를 lock 과 비교해 다를 때만
 # 고치므로, 이 단계도 플레이북처럼 몇 번을 돌려도 같은 상태로 수렴한다.
@@ -14,6 +14,8 @@ dependencies = [
   # 48 부터 DSA 가 deprecated 인데 ansible-core 2.21 이 import 시점에 DSA 를 불러, 매 명령마다
   # CryptographyDeprecationWarning 이 찍힌다. ansible-core 가 고칠 때까지 묶어 둔다.
   "cryptography<48",
+  # community.crypto.openssh_keypair 가 암호 걸린 키를 쓸 때 필요하다(없으면 "Need bcrypt module").
+  "bcrypt",
   # community.docker 모듈이 Docker API 에 붙을 때 쓴다.
   "requests",
 ]

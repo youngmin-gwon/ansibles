@@ -4,11 +4,16 @@
 # formula(tailscale)로 깔면 tailscaled 를 따로 띄워야 하고 앱과 상태를 나눠 갖지 않는다.
 tailscale_cask: tailscale-app
 tailscale_cli_path: /opt/homebrew/bin/tailscale
+tailscale_app_path: /Applications/Tailscale.app
+
+# 로그인은 기기마다 처음 한 번 사람이 메뉴 막대에서 한다(브라우저 로그인). 인증 키를 금고에
+# 두고 자동으로 붙이지 않는 까닭은 README 의 "비밀값". 키는 최대 90일이면 만료되고, 새면
+# 누구나 tailnet 에 들어온다.
 
 # tailnet 안에서만 보이는 HTTPS 로 로컬 서비스를 내보내는 목록(tailscale serve).
 #
 # 기본은 비어 있다. 무엇을 내보낼지는 기계마다 다르므로 역할이 아니라 그 기계를 맡은
-# 플레이북이 정한다(playbook_macos_home_lab.yml 참고). 비어 있으면 이 역할은 설치와
+# 그룹 변수가 정한다(group_vars/home_lab/main.yml 참고). 비어 있으면 이 역할은 설치와
 # 로그인 확인만 한다.
 #
 # 항목 키

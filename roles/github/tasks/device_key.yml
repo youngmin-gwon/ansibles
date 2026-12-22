@@ -1,6 +1,6 @@
 ---
 # 장비 키 하나(github_device_key)에 대해 다음을 보장한다. 이미 그렇다면 아무것도 바꾸지
-# 않고, 암호도 묻지 않는다.
+# 않고, 암호도 묻지 않는다. 새로 만드는 키도 묻지 않는다(아래 무작위 암호).
 #   - 암호가 걸린 ed25519 키와 공개키가 있다
 #   - 그 암호가 macOS 키체인에 있고, 키가 지금 에이전트에 올라가 있다
 - name: Move the legacy single-purpose key into place | {{ github_device_key.purpose }}
@@ -20,36 +20,27 @@
   become: false
   tags: unix
 
-- name: Ask for a passphrase for the new key | {{ github_device_key.purpose }}
-  ansible.builtin.pause:
-    prompt: >-
-      {{ github_device_key.private_key_path }} 를 새로 만듭니다. 이 키에 걸 암호를 입력하세요
-      (화면에 보이지 않습니다. 키체인에 저장되어 다시 묻지 않습니다)
-    echo: false
-  register: github_new_key_passphrase
-  # --check 에서는 키를 만들지 않으므로 암호도 묻지 않는다.
-  when:
-    - not github_device_key_file.stat.exists
-    - not ansible_check_mode
-  tags: unix
-
-- name: Require a non-empty passphrase for the new key | {{ github_device_key.purpose }}
-  ansible.builtin.assert:
-    that:
-      - github_new_key_passphrase.user_input | length >= 8
-    fail_msg: 키 암호는 8자 이상이어야 합니다.
-    quiet: true
+# 새 키의 암호는 사람이 정하지 않고 무작위로 만든다. 아래에서 macOS 키체인에 넣고 ssh-add 가
+# 거기서 꺼내 쓰므로, 사람은 이 암호를 알 필요가 없다. 그래서 새 기기도 묻지 않고 끝난다.
+# 암호는 키 파일이 디스크에서 새어 나갔을 때를 막는 것이고, 키체인은 로그인 암호로 잠긴다.
+# 키체인을 잃으면 키를 지우고 다시 돌리면 된다 — 기기마다 따로 만들어 올리는 키라 다른
+# 기기에는 영향이 없다(GitHub 에 남은 옛 키는 손으로 지운다).
+#
+# set_fact 로 한 번만 만든다. 변수에 lookup 을 그대로 두면 쓸 때마다 다른 값이 나와, 키에
+# 건 암호와 키체인에 넣는 암호가 달라진다.
+- name: Generate a passphrase for the new key | {{ github_device_key.purpose }}
+  ansible.builtin.set_fact:
+    github_new_key_passphrase: >-
+      {{ lookup('ansible.builtin.password', '/dev/null', length=40, chars=['ascii_letters', 'digits']) }}
   no_log: true
-  when:
-    - not github_device_key_file.stat.exists
-    - not ansible_check_mode
+  when: not github_device_key_file.stat.exists
   tags: unix
 
 - name: Create the key | {{ github_device_key.purpose }}
   community.crypto.openssh_keypair:
     path: "{{ github_device_key.private_key_path }}"
     type: ed25519
-    passphrase: "{{ github_new_key_passphrase.user_input | default('') }}"
+    passphrase: "{{ github_new_key_passphrase }}"
     comment: "{{ git_github_email | default(ansible_facts['user_id']) }} {{ github_device_key.purpose }}"
     mode: "0600"
   no_log: true
@@ -134,11 +125,15 @@
   become: false
   tags: unix
 
+# 여기까지 왔는데 이미 있던 키라면, 암호를 아는 것은 사람뿐이다(이 저장소 밖에서 만들었거나
+# 키체인 항목이 지워졌다). 그때만 묻는다.
 - name: Ask for the key passphrase to store it in the keychain | {{ github_device_key.purpose }}
   ansible.builtin.pause:
     prompt: >-
       {{ github_device_key.private_key_path }} 의 암호가 키체인에 없습니다. 암호를 입력하세요
-      (화면에 보이지 않습니다. 키체인에 저장되어 다시 묻지 않습니다)
+      (화면에 보이지 않습니다. 키체인에 저장되어 다시 묻지 않습니다). 이 플레이북이 무작위
+      암호로 만든 키라 암호를 모른다면, Ctrl-C 로 멈추고 {{ github_device_key.private_key_path }}
+      와 .pub 을 지운 뒤 다시 실행하세요. 새 키를 만들어 올립니다
     echo: false
   register: github_existing_key_passphrase
   when:
@@ -148,15 +143,24 @@
     - not ansible_check_mode
   tags: unix
 
+# 암호는 표준 입력으로 넘기고 셸이 ssh-add 의 환경 변수로만 옮긴다. 태스크의 environment:
+# 에 두면 Ansible 이 모듈 실행 명령줄 앞에 "VAR=값" 으로 붙여 ps 와 -vvv 로그에 보인다
+# (no_log 로도 가려지지 않는다). askpass.sh 는 그 환경 변수를 ssh-add 에 돌려준다.
 - name: Store the passphrase in the keychain and load the key | {{ github_device_key.purpose }}
-  ansible.builtin.command: ssh-add --apple-use-keychain {{ github_device_key.private_key_path | quote }}
+  ansible.builtin.command:
+    argv:
+      - /bin/sh
+      - -c
+      - IFS= read -r GITHUB_SSH_KEY_PASSPHRASE || true; export GITHUB_SSH_KEY_PASSPHRASE; exec ssh-add --apple-use-keychain "$1"
+      - sh
+      - "{{ github_device_key.private_key_path }}"
+    stdin: >-
+      {{ github_existing_key_passphrase.user_input | default('')
+         if github_device_key_file.stat.exists
+         else github_new_key_passphrase | default('') }}
   environment:
     SSH_ASKPASS: "{{ role_path }}/files/askpass.sh"
     SSH_ASKPASS_REQUIRE: force
-    GITHUB_SSH_KEY_PASSPHRASE: >-
-      {{ github_existing_key_passphrase.user_input | default('')
-         if github_device_key_file.stat.exists
-         else github_new_key_passphrase.user_input | default('') }}
   when:
     - github_device_key_sha256 not in github_agent_keys.stdout
     - github_keychain_load.rc | default(1) != 0

@@ -1,10 +1,13 @@
 ---
-# gh auth login 은 브라우저에 일회용 코드를 넣는 대화형 절차라, 출력을 가로채는 Ansible
-# 안에서는 그 코드를 사람에게 보여 줄 수 없다. 기계당 한 번 손으로 하고(README), 토큰은
-# macOS 키체인에 남아 그 뒤로는 묻지 않는다. 여기서는 상태만 보고, 안 되어 있으면 무엇을
-# 해야 하는지 분명히 알려 준다.
+# gh 로그인은 기기마다 처음 한 번 사람이 한다(README 의 "새 Mac 에서 시작하기").
 #
-# 자동화가 필요하면 GH_TOKEN 을 넣고 플레이북을 돌리면 된다. gh 는 그 값을 그대로 쓴다.
+# 토큰을 금고에 넣어 두고 자동으로 로그인시키는 방법은 쓰지 않는다. repo 권한이 있는
+# 오래가는 토큰을 보관·교체해야 하고, 금고(Vaultwarden)가 tailnet 안에 있어서 새 Mac 은
+# 거기에 닿기 전이다. 브라우저 로그인은 화면의 코드를 이미 로그인된 휴대폰에 넣으면 끝난다.
+#
+# gh auth login --web 은 코드를 보여 주고 기다리는 대화형이라 출력을 가로채는 Ansible
+# 안에서는 돌릴 수 없다. 그래서 다른 터미널에서 실행하게 하고 여기서는 기다렸다가 다시 본다.
+# 한 번 로그인하면 gh 가 토큰을 보관하므로 그 뒤로는 상태 확인에서 끝난다.
 - name: Check whether the GitHub CLI is authenticated
   ansible.builtin.command: gh auth status --hostname {{ github_host }}
   register: github_auth_status
@@ -15,15 +18,48 @@
   become: false
   tags: unix
 
+# 터미널이 없으면(파이프로 돌릴 때) pause 는 묻지 않고 지나가고, 아래 확인이 안내와 함께 멈춘다.
+- name: Wait for the GitHub CLI login
+  ansible.builtin.pause:
+    prompt: |-
+
+      gh 가 {{ github_host }} 에 로그인돼 있지 않습니다. 다른 터미널에서 아래를 실행하고,
+      화면의 코드를 이미 GitHub 에 로그인된 기기(휴대폰 등)의 브라우저에 넣으세요.
+
+        {{ github_login_command }}
+
+      끝나면 Enter 를 누르세요
+  when:
+    - github_auth_status.rc != 0
+    - not ansible_check_mode
+  tags: unix
+
+# 같은 이름으로 register 하면, 기다리지 않은 실행에서 skipped 결과가 처음 확인한 상태를
+# 덮어쓴다. 다른 이름으로 받아 기다렸을 때만 옮긴다.
+- name: Check the GitHub CLI login again
+  ansible.builtin.command: gh auth status --hostname {{ github_host }}
+  register: github_auth_recheck
+  changed_when: false
+  failed_when: false
+  become: false
+  when:
+    - github_auth_status.rc != 0
+    - not ansible_check_mode
+  tags: unix
+
+- name: Use the GitHub CLI status after the login
+  ansible.builtin.set_fact:
+    github_auth_status: "{{ github_auth_recheck }}"
+  when: github_auth_recheck is not skipped
+  tags: unix
+
 - name: Require an authenticated GitHub CLI
   ansible.builtin.assert:
     that:
       - github_auth_status.rc == 0
     fail_msg: >-
-      gh 가 {{ github_host }} 에 로그인돼 있지 않습니다. 아래를 한 번만 실행하면 토큰이
-      키체인에 저장되어 이후로는 다시 묻지 않습니다.
-      gh auth login --hostname {{ github_host }} --web --git-protocol ssh --skip-ssh-key
-      --scopes admin:public_key,admin:ssh_signing_key
+      gh 가 {{ github_host }} 에 로그인돼 있지 않습니다. 아래를 한 번 실행하고 다시 돌리세요.
+      {{ github_login_command }}
     quiet: true
   tags: unix
 

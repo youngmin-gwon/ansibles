@@ -13,8 +13,12 @@
 #
 # 찾는 순서(기본값: env, bitwarden, file — 처음 찾은 값을 쓴다):
 #   env       ANSIBLES_SECRET_<이름 대문자>  예) ANSIBLES_SECRET_VAULTWARDEN_ADMIN_TOKEN
-#   bitwarden bw CLI 가 설치돼 있고 잠금 해제(BW_SESSION)돼 있을 때만.
+#   bitwarden bw CLI 가 설치돼 있고 잠금 해제돼 있을 때만(Vaultwarden 도 같은 bw 로 읽는다).
 #             기본 항목 이름은 "ansibles", 그 안의 사용자 지정 필드 이름이 비밀 이름이다.
+#             세션 키는 변수 secret_bw_session → 환경 변수 BW_SESSION 순으로 찾는다.
+#             플레이북은 금고를 열지 않는다. 쓰려면 실행 전에 직접 연다:
+#               export BW_SESSION="$(bw unlock --raw)"
+#             세션 키를 키체인 같은 곳에 남기지 않는 것은 일부러다(README 의 비밀값).
 #   file      ~/.config/ansibles/secrets.yml 의 최상위 키.
 #
 # 특정 비밀번호 관리자를 필수로 만들지 않는다(README 참고). bw 가 없거나 잠겨 있으면
@@ -49,6 +53,15 @@ options:
       - name: ANSIBLES_SECRET_BITWARDEN_ITEM
     vars:
       - name: secret_bitwarden_item
+  bitwarden_session:
+    description:
+      - Session key passed to C(bw) as E(BW_SESSION).
+      - Unlock the vault yourself before the run, e.g. C(export BW_SESSION="$(bw unlock --raw)").
+    type: str
+    env:
+      - name: BW_SESSION
+    vars:
+      - name: secret_bw_session
   field:
     description:
       - Field to read in the Bitwarden item. Defaults to the secret name.
@@ -80,7 +93,7 @@ vaultwarden_admin_token: "{{ lookup('secret', 'vaultwarden_admin_token') }}"
 some_api_key: "{{ lookup('secret', 'some_api_key', required=true) }}"
 
 # 이미 있는 Bitwarden 로그인 항목의 비밀번호를 그대로 쓰기.
-github_token: "{{ lookup('secret', 'github_token', bitwarden_item='github', field='password') }}"
+foo_password: "{{ lookup('secret', 'foo_password', bitwarden_item='foo', field='password') }}"
 """
 
 RETURN = r"""
@@ -109,7 +122,10 @@ _PROVIDERS = ("env", "bitwarden", "file")
 
 # 같은 프로세스 안에서 bw 를 반복 호출하지 않기 위한 메모리 캐시.
 # bw 는 Node 로 돌아 호출마다 1초 안팎이 걸린다. 디스크에는 절대 남기지 않는다.
-_bw_status = None
+#
+# 상태는 세션 키마다 따로 기억한다. 같은 실행 안에서 세션 키가 바뀌면(변수로 새로 넘기면)
+# 상태를 하나만 기억할 때 끝까지 "잠김" 으로 남는다.
+_bw_status = {}
 _bw_items = {}
 _warned = set()
 
@@ -124,39 +140,49 @@ def _from_env(name):
     return os.environ.get("ANSIBLES_SECRET_" + name.upper()) or None
 
 
-def _bw(args):
-    proc = subprocess.run(["bw"] + args, capture_output=True, stdin=subprocess.DEVNULL, check=False)
+def _bw(args, session):
+    env = dict(os.environ)
+    # 세션 키는 명령줄이 아니라 환경 변수로만 넘긴다. 명령줄은 ps 로 누구나 본다.
+    if session:
+        env["BW_SESSION"] = session
+    # 잠겨 있거나 로그인 전이면 bw 가 터미널에 암호를 묻고 멈출 수 있다. 여기에는 대답할
+    # 사람이 없으므로 묻지 말고 바로 실패하게 한다.
+    env["BW_NOINTERACTION"] = "true"
+    proc = subprocess.run(
+        ["bw"] + args, capture_output=True, stdin=subprocess.DEVNULL, env=env, check=False
+    )
     return proc.returncode, to_text(proc.stdout), to_text(proc.stderr)
 
 
-def _bw_unlocked():
+def _bw_unlocked(session):
     """bw 가 없거나 로그인/잠금 해제가 안 돼 있으면 False. 이 경우는 오류가 아니다."""
-    global _bw_status
-    if _bw_status is None:
+    if session not in _bw_status:
         if shutil.which("bw") is None:
-            _bw_status = "missing"
+            _bw_status[session] = "missing"
         else:
-            rc, out, _ = _bw(["status"])
+            rc, out, _ = _bw(["status"], session)
             try:
-                _bw_status = json.loads(out).get("status", "unknown") if rc == 0 else "unknown"
+                _bw_status[session] = json.loads(out).get("status", "unknown") if rc == 0 else "unknown"
             except ValueError:
-                _bw_status = "unknown"
-    if _bw_status not in ("missing", "unlocked"):
+                _bw_status[session] = "unknown"
+    status = _bw_status[session]
+    if status not in ("missing", "unlocked"):
         # 설치는 돼 있는데 잠겨 있으면, 사용자는 값이 Bitwarden 에서 올 거라 기대했을
         # 가능성이 높다. 조용히 넘어가면 관리자 페이지가 왜 꺼졌는지 알기 어렵다.
         _warn_once(
-            "bw-locked",
+            "bw-" + status,
             "bw is installed but the vault is %s; skipping Bitwarden. "
-            "Run: export BW_SESSION=\"$(bw unlock --raw)\"" % _bw_status,
+            "Run the bitwarden role (it asks only what it needs), or "
+            "export BW_SESSION=\"$(bw unlock --raw)\"" % status,
         )
-    return _bw_status == "unlocked"
+    return status == "unlocked"
 
 
-def _bw_item(item_name):
+def _bw_item(item_name, session):
     if item_name not in _bw_items:
         # bw get item 은 이름이 여러 항목과 부분 일치하면 실패한다. 목록을 받아
         # 정확히 같은 이름만 고른다.
-        rc, out, err = _bw(["list", "items", "--search", item_name])
+        rc, out, err = _bw(["list", "items", "--search", item_name], session)
         if rc != 0:
             raise AnsibleError("bw list items failed: %s" % err.strip())
         matches = [i for i in json.loads(out) if i.get("name") == item_name]
@@ -168,10 +194,10 @@ def _bw_item(item_name):
     return _bw_items[item_name]
 
 
-def _from_bitwarden(name, item_name, field):
-    if not _bw_unlocked():
+def _from_bitwarden(name, item_name, field, session):
+    if not _bw_unlocked(session):
         return None
-    item = _bw_item(item_name)
+    item = _bw_item(item_name, session)
     if item is None:
         return None
     for custom in item.get("fields") or []:
@@ -215,6 +241,7 @@ class LookupModule(LookupBase):
                         name,
                         self.get_option("bitwarden_item"),
                         self.get_option("field") or name,
+                        self.get_option("bitwarden_session") or None,
                     )
                 elif provider == "file":
                     value = _from_file(name, self.get_option("file"))

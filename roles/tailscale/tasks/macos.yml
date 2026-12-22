@@ -24,11 +24,42 @@
   become: false
   tags: macos, tailscale
 
-# 로그인은 브라우저를 거치는 대화형 절차라 플레이북이 하지 않는다. 상태만 읽는다.
-# 앱이 꺼져 있으면 CLI 가 데몬에 닿지 못해 rc 가 0 이 아니므로 실패로 치지 않고 아래에서 본다.
+# CLI 는 앱(정확히는 앱이 올린 네트워크 확장)에게 묻는 래퍼라, 앱이 꺼져 있으면 아무것도
+# 하지 못한다(rc 가 0 이 아니다). 로그인도 serve 도 앱이 떠 있어야 하므로 먼저 확인한다.
+- name: Check whether the Tailscale app answers
+  ansible.builtin.command: "{{ tailscale_cli_path }} status --json --peers=false"
+  register: tailscale_probe
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: false
+  when: tailscale_cli.stat.exists
+  tags: macos, tailscale
+
+# -g 는 앱을 앞으로 가져오지 않는다. 설치 직후 처음 띄울 때 macOS 가 VPN 구성 추가와 시스템
+# 확장 허용을 사람에게 묻는다 — 이것은 MDM 없이는 대신 눌러 줄 수 없다. 그때는 아래 확인이
+# 끝내 닿지 못하고 "어떻게 로그인하는지" 안내로 넘어간다.
+- name: Start the Tailscale app
+  ansible.builtin.command:
+    argv: [open, -g, -a, "{{ tailscale_app_path }}"]
+  register: tailscale_app_start
+  changed_when: true
+  become: false
+  when:
+    - tailscale_cli.stat.exists
+    - tailscale_probe.rc | default(0) != 0
+  tags: macos, tailscale
+
+# 막 띄운 앱은 몇 초 동안 NoState/Starting 을 거친다. 그때 읽으면 로그인 안 된 것으로 오해하므로
+# 띄웠을 때만 자리를 잡을 때까지 기다린다. 끝내 안 되어도 실패시키지 않고 아래에서 본다.
 - name: Read the Tailscale backend state
   ansible.builtin.command: "{{ tailscale_cli_path }} status --json --peers=false"
   register: tailscale_status
+  until: >-
+    tailscale_status.rc == 0
+    and (tailscale_status.stdout | from_json).BackendState not in ['NoState', 'Starting']
+  retries: "{{ 20 if tailscale_app_start is changed else 0 }}"
+  delay: 3
   changed_when: false
   failed_when: false
   check_mode: false
@@ -48,13 +79,62 @@
   when: tailscale_cli.stat.exists
   tags: macos, tailscale
 
+# 로그인 전이면 사람이 메뉴 막대에서 로그인하도록 기다린다. 처음 띄운 앱이면 macOS 가 VPN
+# 구성 추가와 시스템 확장 허용도 묻는다 — MDM 없이는 대신 눌러 줄 수 없다.
+# Stopped 는 로그인은 돼 있는데 누군가 tailscale down 으로 끈 상태라 기다리지 않는다 —
+# 일부러 끈 것을 플레이북이 되돌리면 안 된다. 터미널이 없으면 pause 는 그냥 지나간다.
+- name: Wait for the Tailscale login
+  ansible.builtin.pause:
+    prompt: |-
+
+      Tailscale 이 연결돼 있지 않습니다(상태: {{ tailscale_backend_state }}).
+      {{ tailscale_app_path }} 의 메뉴 막대 아이콘에서 로그인하세요. macOS 가 VPN 구성 추가나
+      시스템 확장 허용을 물으면 허용합니다(시스템 설정 > 일반 > 로그인 항목 및 확장 프로그램).
+
+      끝나면 Enter 를 누르세요
+  register: tailscale_login_wait
+  when:
+    - tailscale_cli.stat.exists
+    - tailscale_backend_state in ['NeedsLogin', 'NeedsMachineAuth', 'Unreachable', 'NoState', 'Starting']
+    - not ansible_check_mode
+  tags: macos, tailscale
+
+# serve 가 이 기계의 tailnet 이름을 쓰므로 로그인을 기다렸으면 다시 읽는다.
+- name: Read the Tailscale backend state after the login
+  ansible.builtin.command: "{{ tailscale_cli_path }} status --json --peers=false"
+  register: tailscale_status_after_login
+  changed_when: false
+  failed_when: false
+  become: false
+  when: tailscale_login_wait is not skipped
+  tags: macos, tailscale
+
+- name: Work out whether Tailscale is logged in after the login
+  ansible.builtin.set_fact:
+    tailscale_backend_state: >-
+      {{ (tailscale_status_after_login.stdout | from_json).BackendState
+         if tailscale_status_after_login.rc | default(1) == 0 else 'Unreachable' }}
+    tailscale_self_dns_name: >-
+      {{ ((tailscale_status_after_login.stdout | from_json).Self.DNSName | default(''))
+         | regex_replace('\.$', '')
+         if tailscale_status_after_login.rc | default(1) == 0 else '' }}
+  when: tailscale_status_after_login is not skipped
+  tags: macos, tailscale
+
 # serve 할 것이 없으면 로그인이 안 돼 있어도 실패시키지 않는다. 새 노트북을 처음 맞출 때
 # 여기서 멈추면 나머지 역할이 하나도 돌지 않는다. 알려 주기만 한다.
 - name: Tell how to log in to Tailscale
   ansible.builtin.debug:
     msg: >-
       Tailscale is not connected (state: {{ tailscale_backend_state }}).
-      Open /Applications/Tailscale.app and log in from the menu bar icon, or run
+      {% if tailscale_backend_state == 'Unreachable' -%}
+      The Tailscale app does not answer. Open {{ tailscale_app_path }} and allow the VPN
+      configuration and the system extension when macOS asks (System Settings > General >
+      Login Items & Extensions), then
+      {% elif tailscale_backend_state == 'Stopped' -%}
+      It is logged in but turned off (tailscale down); the playbook leaves that as it is. To turn it on,
+      {% endif -%}
+      open {{ tailscale_app_path }} and log in from the menu bar icon, or run
       `{{ tailscale_cli_path }} up` and finish the login in the browser. Then run
       this playbook again.
   when:

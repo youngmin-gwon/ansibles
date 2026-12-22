@@ -3,3 +3,9 @@
 github_required_scopes:
   - admin:public_key
   - admin:ssh_signing_key
+
+# 처음 한 번 사람이 실행할 로그인 명령. 장비 키를 다룰 scope 를 함께 받고, 키 등록은 이
+# 역할이 하므로 gh 가 키를 올리지 않게 한다.
+github_login_command: >-
+  gh auth login --hostname {{ github_host }} --web --git-protocol ssh --skip-ssh-key
+  --scopes {{ github_required_scopes | join(',') }}

@@ -10,6 +10,8 @@ argument_specs:
         type: str
       tailscale_cli_path:
         type: str
+      tailscale_app_path:
+        type: str
       tailscale_serve:
         type: list
         elements: dict
