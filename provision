@@ -8,10 +8,11 @@ readonly PYTHON_FORMULA="python@3.14"
 readonly GITHUB_HOST="github.com"
 
 profile="mac-dev"
-user_only=false
+no_sudo=false
 
 usage() {
-  printf 'Usage: %s [mac-dev|mac-home-lab] [--user-only]\n' "$0"
+  printf 'Usage: %s [mac-dev|mac-home-lab] [--no-sudo]\n' "$0"
+  printf '  --no-sudo  sudo 암호를 묻지 않는다. 관리자 권한이 필요한 작업(privileged 태그)은 건너뛴다.\n'
 }
 
 for argument in "$@"; do
@@ -19,8 +20,14 @@ for argument in "$@"; do
     mac-dev|mac-home-lab)
       profile="$argument"
       ;;
+    --no-sudo)
+      no_sudo=true
+      ;;
+    # 예전 이름. "사용자 것만" 이라는 말로는 sudo 를 안 쓴다는 뜻이 드러나지 않아서
+    # --no-sudo 로 바꿨다. 손에 익은 사람을 위해 당분간 받아 준다.
     --user-only)
-      user_only=true
+      printf '%s\n' '--user-only is now --no-sudo.' >&2
+      no_sudo=true
       ;;
     -h|--help)
       usage
@@ -71,7 +78,29 @@ if [[ ! -x "$python_executable" ]]; then
   exit 1
 fi
 
+# Homebrew 의 python 병은 pyexpat 을 macOS 의 /usr/lib/libexpat 에 링크한다. 병은 최신
+# macOS 에서 빌드되므로, macOS 가 뒤처져 있으면 그 libexpat 에 없는 심볼을 찾다가
+# import 가 실패한다(macOS 26.0.1 + python@3.14 3.14.11 에서 실제로 겪었다). 그러면
+# platform.mac_ver() 가 빈 값을 돌려주고, venv 를 만들 때 pip 부트스트랩이 원인을 알 수
+# 없는 "ensurepip ... exit status 1" 로 죽는다. 그 전에 여기서 이유를 말하고 멈춘다.
+if ! python_check_error="$("$python_executable" -c 'import pyexpat, ssl' 2>&1)"; then
+  printf '%s cannot load its standard library:\n%s\n\n' "$python_executable" \
+    "$(printf '%s\n' "$python_check_error" | tail -n 3)" >&2
+  printf '%s\n' \
+    'Homebrew built this Python for a newer macOS than the one installed.' \
+    'Update macOS (System Settings > General > Software Update, or' \
+    '"softwareupdate -l"), then run this command again.' >&2
+  exit 1
+fi
+
 mkdir -p .ansible/collections .ansible/tmp
+
+# 앞선 실행이 venv 를 만들다 실패하면 python 링크만 있고 pip 가 없는 반쪽 venv 가
+# 남는다. 그런 venv 는 다시 만든다.
+if [[ -x .ansible/venv/bin/python ]] && ! .ansible/venv/bin/python -m pip --version >/dev/null 2>&1; then
+  printf 'Recreating the incomplete virtualenv at .ansible/venv\n'
+  rm -rf .ansible/venv
+fi
 
 if [[ ! -x .ansible/venv/bin/python ]]; then
   "$python_executable" -m venv .ansible/venv
@@ -219,13 +248,13 @@ case "$profile" in
   mac-dev)
     setup_github_identity
     ansible_arguments=(playbook_macos_dev.yml --tags "macos,unix,privileged" --ask-become-pass)
-    if [[ "$user_only" == true ]]; then
+    if [[ "$no_sudo" == true ]]; then
       ansible_arguments=(playbook_macos_dev.yml --tags "macos,unix" --skip-tags privileged)
     fi
     ;;
   mac-home-lab)
-    if [[ "$user_only" == true ]]; then
-      printf '%s\n' '--user-only is only valid with mac-dev.' >&2
+    if [[ "$no_sudo" == true ]]; then
+      printf '%s\n' '--no-sudo is only valid with mac-dev.' >&2
       exit 2
     fi
     ansible_arguments=(playbook_macos_home_lab.yml --tags "server,macos,unix")

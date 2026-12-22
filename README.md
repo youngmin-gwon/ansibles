@@ -49,7 +49,7 @@ Xcode Command Line Tools가 없다면 첫 실행에서 Apple 설치 창을 열�
 관리자 권한이 필요 없는 항목만 적용하려면 다음과 같이 실행합니다.
 
 ```shell
-./provision mac-dev --user-only
+./provision mac-dev --no-sudo
 ```
 
 이 모드는 `--skip-tags privileged`를 적용하므로 `-K`가 필요 없지만 시간대,
