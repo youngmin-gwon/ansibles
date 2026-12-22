@@ -21,7 +21,8 @@
     - { key: "ShowMountedServersOnDesktop", type: "bool", value: "true" }
     - { key: "ShowRemovableMediaOnDesktop", type: "bool", value: "true" }
     # show dotfiles
-    - { key: "AppleShowAllFiles", type: "string", value: "YES" }
+    # Finder 가 Cmd+Shift+. 로 바꿀 때 bool 로 저장한다. string 으로 쓰면 그 뒤로 매번 타입이 달라 실패한다.
+    - { key: "AppleShowAllFiles", type: "bool", value: "true" }
     # Show status bar
     - { key: "ShowStatusBar", type: "bool", value: "true" }
     # Show path bar
