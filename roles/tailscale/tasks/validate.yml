@@ -1,0 +1,42 @@
+---
+# argument_specs 는 키 이름과 타입만 본다. 값의 모양은 여기서 본다.
+- name: Validate each tailscale serve entry
+  ansible.builtin.assert:
+    that:
+      - tailscale_serve_entry.name is match('^[a-z0-9][a-z0-9_-]*$')
+      - (tailscale_serve_entry.port | int) >= 1
+      - (tailscale_serve_entry.port | int) <= 65535
+      # tailscale 은 경로를 정리(path.Clean)해서 저장한다. /app/ 는 /app 로 바뀌어 비교가
+      # 어긋나므로 처음부터 정리된 모양만 받는다.
+      - (tailscale_serve_entry.path | default('/', true)) is match('^/([^\s/]+(/[^\s/]+)*)?$')
+      # 저장되는 모양 그대로여야 비교가 맞는다. defaults/main.yml 의 proxy 설명 참고.
+      - tailscale_serve_entry.proxy is match('^(http|https|https\+insecure)://[^/\s]+(/\S*)?$')
+    fail_msg: >-
+      tailscale_serve entry {{ tailscale_serve_entry.name | default('?') }} is invalid:
+      name must be lowercase letters, digits, - or _; port must be 1-65535;
+      path must start with / and must not end with / or contain //; proxy must be a full URL such as http://localhost:18080
+      (http://, https:// or https+insecure://).
+    quiet: true
+  loop: "{{ tailscale_serve }}"
+  loop_control:
+    loop_var: tailscale_serve_entry
+    label: "{{ tailscale_serve_entry.name | default('?') }}"
+  tags: macos, tailscale
+
+# 같은 (port, path) 를 두 항목이 가지면 둘이 번갈아 덮어써서 매 실행 changed 가 된다.
+- name: Validate that each tailscale serve port and path is used once
+  ansible.builtin.assert:
+    that:
+      - (tailscale_serve_keys | length) == (tailscale_serve_keys | unique | length)
+    fail_msg: >-
+      tailscale_serve has more than one entry for the same port and path:
+      {{ tailscale_serve_keys | sort | join(', ') }}
+    quiet: true
+  vars:
+    tailscale_serve_keys: >-
+      {% set ns = namespace(keys=[]) %}
+      {%- for entry in tailscale_serve %}
+      {%- set ns.keys = ns.keys + [':' ~ (entry.port | int) ~ (entry.path | default('/', true))] %}
+      {%- endfor -%}
+      {{ ns.keys }}
+  tags: macos, tailscale

@@ -1,0 +1,81 @@
+---
+- name: Check the tailscale serve entries
+  ansible.builtin.include_tasks: validate.yml
+  tags: macos, tailscale
+
+# packages 역할의 cask 목록에는 넣지 않는다. 설치·로그인 확인·serve 가 한 역할에
+# 모여 있어야 --tags tailscale 하나로 다 맞출 수 있고, 두 곳에 적으면 어느 쪽이
+# 진짜인지 헷갈린다.
+- name: Ensure the Tailscale app is installed
+  community.general.homebrew_cask:
+    name: "{{ tailscale_cask }}"
+    state: present
+    install_options:
+      # 손으로 먼저 깔아 둔 앱이 있으면 지우고 새로 받는 대신 그대로 brew 관리로 넘긴다.
+      - adopt
+  become: false
+  tags: macos, tailscale
+
+# --check 로 처음 돌리면 cask 가 아직 깔리지 않아 CLI 가 없다. 그때는 아래 확인을 건너뛴다.
+- name: Check that the Tailscale CLI exists
+  ansible.builtin.stat:
+    path: "{{ tailscale_cli_path }}"
+  register: tailscale_cli
+  become: false
+  tags: macos, tailscale
+
+# 로그인은 브라우저를 거치는 대화형 절차라 플레이북이 하지 않는다. 상태만 읽는다.
+# 앱이 꺼져 있으면 CLI 가 데몬에 닿지 못해 rc 가 0 이 아니므로 실패로 치지 않고 아래에서 본다.
+- name: Read the Tailscale backend state
+  ansible.builtin.command: "{{ tailscale_cli_path }} status --json --peers=false"
+  register: tailscale_status
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: false
+  when: tailscale_cli.stat.exists
+  tags: macos, tailscale
+
+- name: Work out whether Tailscale is logged in
+  ansible.builtin.set_fact:
+    tailscale_backend_state: >-
+      {{ (tailscale_status.stdout | from_json).BackendState
+         if tailscale_status.rc | default(1) == 0 else 'Unreachable' }}
+    tailscale_self_dns_name: >-
+      {{ ((tailscale_status.stdout | from_json).Self.DNSName | default(''))
+         | regex_replace('\.$', '')
+         if tailscale_status.rc | default(1) == 0 else '' }}
+  when: tailscale_cli.stat.exists
+  tags: macos, tailscale
+
+# serve 할 것이 없으면 로그인이 안 돼 있어도 실패시키지 않는다. 새 노트북을 처음 맞출 때
+# 여기서 멈추면 나머지 역할이 하나도 돌지 않는다. 알려 주기만 한다.
+- name: Tell how to log in to Tailscale
+  ansible.builtin.debug:
+    msg: >-
+      Tailscale is not connected (state: {{ tailscale_backend_state }}).
+      Open /Applications/Tailscale.app and log in from the menu bar icon, or run
+      `{{ tailscale_cli_path }} up` and finish the login in the browser. Then run
+      this playbook again.
+  when:
+    - tailscale_cli.stat.exists
+    - tailscale_backend_state != 'Running'
+  tags: macos, tailscale
+
+- name: Stop when there is something to serve but Tailscale is not connected
+  ansible.builtin.fail:
+    msg: >-
+      tailscale_serve needs a connected Tailscale, but the state is
+      {{ tailscale_backend_state }}. Log in as described above and run again.
+  when:
+    - tailscale_cli.stat.exists
+    - tailscale_backend_state != 'Running'
+    - (tailscale_serve | length > 0) or (tailscale_serve_prune | bool)
+  tags: macos, tailscale
+
+- name: Expose the declared services on the tailnet
+  ansible.builtin.include_tasks: serve.yml
+  when:
+    - tailscale_cli.stat.exists
+    - (tailscale_serve | length > 0) or (tailscale_serve_prune | bool)
+  tags: macos, tailscale

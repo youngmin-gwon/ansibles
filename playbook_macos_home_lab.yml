@@ -12,6 +12,30 @@
         name: vaultwarden
       tags: server, macos, unix
 
+    # 서비스를 Nginx Proxy Manager 대신 Tailscale 로 내보낸다. tailnet 안에서만 보이고
+    # 인증서도 tailscale 이 받아 온다(Funnel 은 쓰지 않는다).
+    #
+    # 목록을 host_vars 가 아니라 여기에 두는 이유: dev 플레이북도 같은 호스트(macos)를
+    # 대상으로 tailscale 역할을 부른다. host_vars 에 두면 dev 를 돌릴 때도 이 목록이 따라가서
+    # 개발 기계 설정이 서버의 노출까지 맡게 된다. 이 노출은 홈랩 플레이북의 일이다.
+    #
+    # 새 서비스는 항목 하나를 더하면 된다. 키 설명은 roles/tailscale/defaults/main.yml.
+    - name: Expose services on the tailnet
+      ansible.builtin.include_role:
+        name: tailscale
+      vars:
+        tailscale_serve:
+          # vaultwarden 역할이 18080 으로 내보낸다. Bitwarden 앱에 포트 없이
+          # https://<기계 이름>.<tailnet>.ts.net 만 적으면 되게 기본 HTTPS 포트에 둔다.
+          - name: vaultwarden
+            port: 443
+            proxy: http://localhost:18080
+          # UTM 의 Home Assistant OS VM. mDNS 이름으로 찾으므로 VM 의 IP 가 바뀌어도 된다.
+          - name: homeassistant
+            port: 18123
+            proxy: http://homeassistant.local:8123
+      tags: server, macos, unix, tailscale
+
     # 재부팅 뒤 UTM 의 Home Assistant VM 과 BlueBubbles 를 손으로 켜지 않아도 되게 한다.
     # 무엇을 켤지는 roles/autostart/defaults/main.yml 의 autostart_items 에 데이터로 적는다.
     - name: Start apps and VMs at login

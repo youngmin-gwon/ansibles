@@ -1,0 +1,148 @@
+---
+# tailscale serve 에는 "이 목록대로 맞춰라" 하는 선언형 명령이 없다. --bg 로 하나씩
+# 더하고 off 로 하나씩 빼는 것뿐이다(set-config 는 --service 전용이다). 그래서 지금
+# 상태를 읽고, 적어 둔 목록과 비교해서, 다른 것만 고친다. 같으면 명령을 하나도 부르지
+# 않으므로 두 번째 실행은 changed 가 0 이다.
+#
+# CLI 문법은 1.106 기준이다. serve 명령은 1.52 무렵 크게 바뀌었으니(serve https:443 / ...
+# 같은 옛 문법은 더 이상 없다) 버전을 크게 올린 뒤에는 `tailscale serve --help` 로
+# 다시 확인할 것.
+
+# 읽기만 하므로 --check 에서도 돈다. 그래야 --check 가 무엇이 바뀔지 보여 줄 수 있다.
+- name: Read the current tailscale serve configuration
+  ansible.builtin.command: "{{ tailscale_cli_path }} serve status --json"
+  register: tailscale_serve_status
+  changed_when: false
+  check_mode: false
+  become: false
+  tags: macos, tailscale
+
+# status 의 Web 은 "<기계 이름>:<포트>" -> Handlers -> "<경로>" -> {Proxy: ...} 모양이다.
+# 이 기계 이름으로 연 것만 본다. --service 로 만든 것은 Services 아래에 따로 있어서
+# 여기 섞이지 않는다.
+#
+# Proxy 가 아닌 처리기(파일·텍스트)는 proxy 를 빈 값으로 둔다. 목록에 같은 자리가 있으면
+# 값이 달라 덮어쓰고, 없으면 지울 후보가 된다.
+- name: Work out which tailscale serve entries to add, change and remove
+  ansible.builtin.set_fact:
+    tailscale_serve_add: >-
+      {% set ns = namespace(items=[]) %}
+      {%- for entry in tailscale_serve_desired %}
+      {%-   set current = tailscale_serve_current | selectattr('key', 'equalto', entry.key) | list %}
+      {%-   if current | length == 0 or current[0].proxy != entry.proxy %}
+      {%-     set ns.items = ns.items + [entry | combine({
+                'from': current[0].proxy | default('a non-proxy handler', true)
+                        if current | length > 0 else 'nothing'})] %}
+      {%-   endif %}
+      {%- endfor -%}
+      {{ ns.items }}
+    tailscale_serve_undeclared: >-
+      {{ tailscale_serve_current
+         | rejectattr('key', 'in', tailscale_serve_desired | map(attribute='key') | list)
+         | list }}
+  vars:
+    # 비교 열쇠(key)는 ":<포트><경로>" 다. 사람이 읽는 출력에도 그대로 쓴다.
+    tailscale_serve_desired: >-
+      {% set ns = namespace(items=[]) %}
+      {%- for entry in tailscale_serve %}
+      {%-   set path = entry.path | default('/', true) %}
+      {%-   set ns.items = ns.items + [{
+              'name': entry.name,
+              'key': ':' ~ (entry.port | int) ~ path,
+              'port': entry.port | int,
+              'path': path,
+              'proxy': entry.proxy}] %}
+      {%- endfor -%}
+      {{ ns.items }}
+    tailscale_serve_current: >-
+      {% set web = (tailscale_serve_status.stdout | default('{}', true) | from_json).Web | default({}) %}
+      {%- set ns = namespace(items=[]) %}
+      {%- for host_port, site in web.items() %}
+      {%-   set host, port = host_port.rsplit(':', 1) %}
+      {%-   if host == tailscale_self_dns_name %}
+      {%-     for path, handler in (site.Handlers | default({})).items() %}
+      {%-       set ns.items = ns.items + [{
+                  'key': ':' ~ port ~ path,
+                  'port': port | int,
+                  'path': path,
+                  'proxy': handler.Proxy | default('')}] %}
+      {%-     endfor %}
+      {%-   endif %}
+      {%- endfor -%}
+      {{ ns.items }}
+  tags: macos, tailscale
+
+# --check 에서는 아래 명령들이 돌지 않는다. 대신 무엇을 할지 항목마다 changed 로 보여 준다.
+- name: Show the tailscale serve entries that would be added or changed
+  ansible.builtin.debug:
+    msg: >-
+      would serve https://{{ tailscale_self_dns_name }}:{{ item.port }}{{ item.path }}
+      -> {{ item.proxy }} (now {{ item.from }})
+  loop: "{{ tailscale_serve_add }}"
+  loop_control:
+    label: "{{ item.name }}"
+  changed_when: true
+  when: ansible_check_mode
+  tags: macos, tailscale
+
+# 이미 다른 값이 있는 자리도 끄지 않고 그대로 덮어쓴다. 먼저 off 하면 그 사이에 서비스가
+# 잠깐 끊긴다.
+#
+# --bg   셸이 끝나도 남아 있게 한다. 없으면 명령이 앞에서 붙잡고 있다가 끝나면 사라진다.
+# --yes  확인을 묻는 경우에도 멈추지 않게 한다. 플레이북에는 대답할 사람이 없다.
+# --set-path 는 "/" 일 때 붙이지 않는다. 기본값이 "/" 이고, 손으로 만들 때와 같은 명령이 된다.
+- name: Add or change the declared tailscale serve entries
+  ansible.builtin.command:
+    argv: >-
+      {{ [tailscale_cli_path, 'serve', '--bg', '--yes', '--https=' ~ item.port]
+         + ([] if item.path == '/' else ['--set-path=' ~ item.path])
+         + [item.proxy] }}
+  loop: "{{ tailscale_serve_add }}"
+  loop_control:
+    label: "{{ item.name }}: {{ item.key }} -> {{ item.proxy }}"
+  changed_when: true
+  become: false
+  when: not ansible_check_mode
+  tags: macos, tailscale
+
+- name: Report the tailscale serve entries that are not declared
+  ansible.builtin.debug:
+    msg: >-
+      These serve entries are live but not in tailscale_serve, so they are left as
+      they are: {{ tailscale_serve_undeclared | map(attribute='key') | join(', ') }}.
+      Declare them, or set tailscale_serve_prune=true to remove them.
+  when:
+    - tailscale_serve_undeclared | length > 0
+    - not tailscale_serve_prune | bool
+  tags: macos, tailscale
+
+- name: Show the tailscale serve entries that would be removed
+  ansible.builtin.debug:
+    msg: >-
+      would stop serving https://{{ tailscale_self_dns_name }}:{{ item.port }}{{ item.path }}
+      -> {{ item.proxy or 'a non-proxy handler' }}
+  loop: "{{ tailscale_serve_undeclared }}"
+  loop_control:
+    label: "{{ item.key }}"
+  changed_when: true
+  when:
+    - tailscale_serve_prune | bool
+    - ansible_check_mode
+  tags: macos, tailscale
+
+# 경로 하나씩 끈다. 포트에 남은 경로가 없으면 tailscale 이 그 포트도 함께 닫는다.
+- name: Remove the tailscale serve entries that are not declared
+  ansible.builtin.command:
+    argv: >-
+      {{ [tailscale_cli_path, 'serve', '--https=' ~ item.port]
+         + ([] if item.path == '/' else ['--set-path=' ~ item.path])
+         + ['off'] }}
+  loop: "{{ tailscale_serve_undeclared }}"
+  loop_control:
+    label: "{{ item.key }}"
+  changed_when: true
+  become: false
+  when:
+    - tailscale_serve_prune | bool
+    - not ansible_check_mode
+  tags: macos, tailscale

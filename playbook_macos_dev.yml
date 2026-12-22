@@ -34,6 +34,15 @@
     - name: Force all notified handlers to run at this point, not waiting for normal sync points
       ansible.builtin.meta: flush_handlers
 
+    # 개발 기계도 모두 tailnet 에 붙어 있다(홈랩 서비스는 tailnet 안에서만 보인다).
+    # 여기서는 앱 설치와 로그인 확인만 한다 — tailscale_serve 를 주지 않으므로 기본값인
+    # 빈 목록이 되고, prune 도 꺼져 있어 이 기계가 무엇을 내보내든 건드리지 않는다.
+    # 로그인이 안 돼 있으면 방법만 알려 주고 멈추지 않는다.
+    - name: Configure Tailscale
+      ansible.builtin.include_role:
+        name: tailscale
+      tags: macos, tailscale
+
     - name: Configure GitHub account
       ansible.builtin.include_role:
         name: github

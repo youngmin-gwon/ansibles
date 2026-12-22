@@ -1,0 +1,30 @@
+---
+# 항목 모양을 역할이 시작하기 전에 검사한다. prot 같은 오타 키나 문자열 포트가 조용히
+# 지나가면, 실제로 무엇이 열렸는지 tailnet 에서 확인해 보기 전까지 알 수 없다.
+# 값의 범위·URL 모양·중복은 여기서 표현할 수 없어 tasks/validate.yml 에서 본다.
+argument_specs:
+  main:
+    short_description: Install Tailscale, check the login and expose services with tailscale serve
+    options:
+      tailscale_cask:
+        type: str
+      tailscale_cli_path:
+        type: str
+      tailscale_serve:
+        type: list
+        elements: dict
+        options:
+          name:
+            type: str
+            required: true
+          port:
+            type: int
+            required: true
+          path:
+            type: str
+            default: /
+          proxy:
+            type: str
+            required: true
+      tailscale_serve_prune:
+        type: bool

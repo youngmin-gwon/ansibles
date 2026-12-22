@@ -172,6 +172,39 @@ uv run ansible-playbook playbook_macos_home_lab.yml --tags autostart
   만들고, 다음 실행 때 플레이북이 또 지웁니다. 설정은 "Do Not Auto Start" 로
   두는 것이 맞습니다.
 
+## Tailscale 로 서비스 내보내기
+
+홈랩 서비스는 Nginx Proxy Manager 대신 `tailscale serve` 로 내보냅니다.
+tailnet 안에서만 보이고(Funnel 은 쓰지 않음), HTTPS 인증서는 tailscale 이
+받아 옵니다. `tailscale` 역할이 앱(cask `tailscale-app`)을 깔고, 로그인돼
+있는지 확인하고, 적어 둔 목록과 지금 상태를 비교해서 다른 것만 고칩니다.
+
+```sh
+uv run ansible-playbook playbook_macos_home_lab.yml --tags tailscale --check --diff   # 무엇이 바뀔지
+uv run ansible-playbook playbook_macos_home_lab.yml --tags tailscale
+```
+
+로그인은 플레이북이 하지 않습니다. 브라우저를 거쳐야 하므로, 처음 한 번
+메뉴 막대의 Tailscale 아이콘에서 로그인하거나 `tailscale up` 을 실행합니다.
+로그인이 안 돼 있으면 역할이 방법을 알려 주고, 내보낼 것이 있으면 멈춥니다.
+
+새 서비스는 `playbook_macos_home_lab.yml` 의 `tailscale_serve` 에 항목을
+하나 더합니다.
+
+```yaml
+- name: kavita                    # 출력용 이름
+  port: 8443                      # https://<기계>.<tailnet>.ts.net:8443
+  path: /                         # 선택, 기본 /
+  proxy: http://localhost:5000    # 완전한 URL 로 적음 (5000 이나 localhost:5000 은 안 됨)
+```
+
+목록에서 항목을 지워도 이미 열린 것은 닫히지 않습니다. 목록에 없는 것은
+실행할 때마다 알려만 줍니다. 닫으려면 `-e tailscale_serve_prune=true` 로
+한 번 돌리거나, 손으로 `tailscale serve --https=<port> off` 를 실행합니다.
+
+개발 플레이북도 이 역할을 부르지만 설치와 로그인 확인만 하고, 그 기계의
+serve 설정은 건드리지 않습니다.
+
 ## Author
 
 This project was created by [Youngmin Gwon](https://www.github.com/youngmin-gwon)
