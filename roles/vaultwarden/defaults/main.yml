@@ -2,5 +2,14 @@
 vaultwarden_image: "vaultwarden/server:1.37.1"
 vaultwarden_data_directory: "/var/lib/vaultwarden"
 vaultwarden_domain: ""
-vaultwarden_admin_enabled: false
-vaultwarden_admin_token: ""
+
+# 관리자 토큰은 저장소에 두지 않고 lookup('secret') 로 찾는다(env → Bitwarden → 파일).
+# --extra-vars 로 넘기면 이 줄은 아예 평가되지 않는다.
+#
+# 닭과 달걀: Vaultwarden 은 바로 이 기계에서 돈다. 첫 설치 때는 Bitwarden 에 꺼낼 값이
+# 없거나 bw 가 로그인돼 있지 않을 수 있으므로 required 로 두지 않는다. 그때는 빈 값이
+# 되고 관리자 페이지가 꺼진 채로 서버만 뜬다. 나중에 토큰을 넣고 다시 돌리면 켜진다.
+vaultwarden_admin_token: "{{ lookup('secret', 'vaultwarden_admin_token') }}"
+
+# 토큰이 있으면 켜고, 없으면 끈다. 토큰을 넣어 두고도 끄고 싶을 때만 false 로 넘긴다.
+vaultwarden_admin_enabled: "{{ vaultwarden_admin_token | length > 0 }}"

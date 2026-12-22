@@ -75,24 +75,71 @@ macOS 홈랩은 다음 명령으로 구성합니다.
 
 Ansible Vault를 사용하지 않으므로 `-J`/`--ask-vault-pass`는 필요 없습니다.
 
+## 비밀값
+
+비밀값은 저장소에 두지 않습니다(`roles/*/vars/main.yml` 같은 평문 파일도 쓰지
+않습니다). 역할은 이름만 알고, 값은 `lookup('secret', '<이름>')`
+(`plugins/lookup/secret.py`)이 실행할 때 찾아 옵니다. 순서는 다음과 같고 처음
+찾은 값을 씁니다.
+
+1. `--extra-vars` — 넘기면 lookup 자체가 평가되지 않으므로 언제나 이깁니다.
+2. 환경 변수 `ANSIBLES_SECRET_<이름 대문자>` — 한 번만 다른 값으로 돌릴 때.
+3. Bitwarden/Vaultwarden — `bw` 가 설치돼 있고 잠금 해제돼 있을 때만.
+4. `~/.config/ansibles/secrets.yml` — `bw` 가 없는 환경을 위한 저장소 밖 파일.
+
+`bw` 가 없거나 로그인 전이면 Bitwarden 은 조용히 건너뜁니다(설치돼 있는데
+잠겨 있으면 경고만 남깁니다). 특정 비밀번호 관리자가 없다고 플레이북이 막히지
+않게 하려는 것입니다. 값이 없으면 그 값을 쓰는 기능만 꺼지고, 반드시 필요한
+값(`required=true`)일 때만 어디를 찾아봤는지 적고 실패합니다. 값은 로그에
+남지 않습니다.
+
+Bitwarden 에서는 `ansibles` 라는 항목 하나(보안 메모 등)에 비밀값마다 숨김(Hidden)
+사용자 지정 필드를 하나씩 둡니다. 필드 이름이 곧 비밀 이름입니다.
+
+```shell
+bw login                                  # 기기당 한 번
+export BW_SESSION="$(bw unlock --raw)"    # 실행하는 셸마다
+bw sync                                   # 웹에서 방금 고친 값을 반영할 때
+./provision mac-home-lab
+```
+
+`bw` 를 쓰지 않는 기계에서는 같은 이름을 키로 파일에 둡니다.
+
+```shell
+install -m 600 /dev/null ~/.config/ansibles/secrets.yml
+```
+
+```yaml
+vaultwarden_admin_token: "$argon2id$..."
+```
+
+새 비밀값이 필요한 역할은 defaults 에 한 줄만 씁니다. 항목·필드 이름이 다르면
+`bitwarden_item=`, `field=` 로 바꿀 수 있고, 공급자 순서는
+`ANSIBLES_SECRET_PROVIDERS=bitwarden,file` 처럼 바꿉니다.
+
+```yaml
+foo_api_key: "{{ lookup('secret', 'foo_api_key') }}"                  # 없으면 ""
+bar_token: "{{ lookup('secret', 'bar_token', required=true) }}"       # 없으면 실패
+```
+
 ## Vaultwarden 관리자 페이지
 
-관리자 페이지는 기본적으로 비활성화되어 있습니다. 필요할 때만 외부 비밀
-관리 도구나 실행 시 extra vars로 `vaultwarden_admin_enabled=true`와
-`vaultwarden_admin_token`을 전달하세요. 토큰은 최소 32자 이상이어야 하며
+관리자 페이지는 `vaultwarden_admin_token` 이 있을 때만 켜지고, 없으면 꺼진 채로
+서버만 뜹니다. 토큰은 위의 비밀값 순서대로 찾으므로 Bitwarden `ansibles` 항목에
+`vaultwarden_admin_token` 필드를 두면 됩니다. 토큰은 최소 32자 이상이어야 하며
 가능하면 `vaultwarden hash`로 생성한 Argon2 PHC 문자열을 사용합니다.
-토큰 값은 작업 로그에 출력되지 않습니다.
+
+Vaultwarden 은 이 기계에서 돌기 때문에, 처음 설치할 때는 꺼낼 Bitwarden 이 아직
+없습니다. 그래서 토큰은 필수가 아닙니다. 첫 실행은 관리자 페이지 없이 서버를
+띄우고, 계정을 만들어 토큰을 넣은 뒤 다시 실행하면 켜집니다. `bw` 는 로컬에
+동기화된 사본을 읽으므로 이후에는 Vaultwarden 이 잠시 내려가 있어도 값을 찾습니다.
+
+토큰이 있어도 끄고 싶다면 `--extra-vars vaultwarden_admin_enabled=false` 를
+넘깁니다. 예전처럼 extra vars 파일로 넘기는 방법도 그대로 동작합니다.
 
 ```shell
 .ansible/venv/bin/ansible-playbook playbook_macos_home_lab.yml \
   --extra-vars '@~/.config/ansibles/vaultwarden.yml'
-```
-
-예시 파일은 저장소 밖에 둡니다.
-
-```yaml
-vaultwarden_admin_enabled: true
-vaultwarden_admin_token: "$argon2id$..."
 ```
 
 ## Author

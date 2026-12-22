@@ -18,6 +18,16 @@
   become: "{{ become_enabled }}"
   tags: unix
 
+# defaults 의 lookup 은 변수가 쓰일 때마다 다시 평가된다. 아래에서 여러 번 쓰이므로
+# 여기서 한 번만 찾아 고정한다 — bw 를 태스크마다 다시 부르지 않게.
+# set_fact 는 extra vars 보다 우선순위가 낮아, extra vars 로 넘긴 값은 그대로 유지된다.
+- name: Resolve the optional Vaultwarden admin token once
+  ansible.builtin.set_fact:
+    vaultwarden_admin_token: "{{ vaultwarden_admin_token }}"
+    vaultwarden_admin_enabled: "{{ vaultwarden_admin_enabled | bool }}"
+  no_log: true
+  tags: unix
+
 - name: Validate the optional Vaultwarden admin token
   ansible.builtin.assert:
     that:
