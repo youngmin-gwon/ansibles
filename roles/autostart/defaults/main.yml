@@ -10,9 +10,10 @@
 #
 # 공통 키
 #   name      launchd 라벨(local.autostart.<name>)과 로그 파일 이름. 소문자·숫자·-·_ 만.
-#   kind      켜는 방법. 아래 둘 중 하나.
+#   kind      켜는 방법. 아래 셋 중 하나.
 #               app     — open -g -a <app> 로 앱을 띄운다. 이미 떠 있으면 아무것도 안 한다.
 #               utm_vm  — UTM 을 띄우고 utmctl 로 VM 을 켠다. 이미 켜져 있으면 아무것도 안 한다.
+#               command — 명령을 0 으로 끝날 때까지 재시도한다. GUI 앱이 아닌 데몬용.
 #   cask      (선택) 없으면 깔아 둘 Homebrew cask.
 #   state     (선택) present(기본) | absent. absent 면 에이전트를 내리고 plist 를 지운다.
 #             목록에서 그냥 지우면 이미 만들어 둔 에이전트가 기계에 남는다. 한 번은
@@ -33,8 +34,16 @@
 #
 # kind: utm_vm
 #   vm        UTM 에 보이는 VM 이름(또는 UUID).
+#
+# kind: command
+#   command   실행할 명령과 인자 목록. PATH(autostart_command_path)에서 찾는다.
+#             여러 번 불러도 안전한(멱등한) 명령이어야 한다 — 로그인 때마다, interval 이
+#             있으면 그때마다 다시 돈다. 데몬을 띄우고 돌아오는 명령이면 그 데몬은
+#             스크립트가 끝나도 살아 있다(plist 의 AbandonProcessGroup).
+#   check     (선택) 이미 켜져 있는지 보는 명령. 0 으로 끝나면 command 를 부르지 않고
+#             로그도 남기지 않는다. 인자에 공백이 없어야 한다.
 # 기본은 빈 목록이다. 무엇을 켤지는 기계마다 다르므로 그 기계를 맡은 플레이북이 정한다
-# (홈랩은 playbook_macos_home_lab.yml).
+# (홈랩은 group_vars/home_lab/main.yml).
 autostart_items: []
 
 # launchd 라벨 접두사. Apple(com.apple.*)이나 앱 제작사 이름공간을 빌리지 않는다.
@@ -58,6 +67,10 @@ autostart_network_timeout: 120
 autostart_command_timeout: 30
 
 autostart_utmctl_path: /Applications/UTM.app/Contents/MacOS/utmctl
+
+# kind: command 에 주는 PATH. launchd 의 기본 PATH 에는 Homebrew 가 없다. colima 는
+# 이 PATH 에서 limactl·docker 를 다시 찾으므로 명령만 절대 경로로 적어서는 모자란다.
+autostart_command_path: /opt/homebrew/bin:/opt/homebrew/sbin:/usr/bin:/bin:/usr/sbin:/sbin
 
 # 이 역할은 "재부팅되면 사람 손 없이 로그인까지 간다"는 전제 위에서만 의미가 있다.
 # 자동 로그인이 꺼져 있으면 LaunchAgent 는 누군가 로그인할 때까지 돌지 않는다.

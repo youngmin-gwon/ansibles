@@ -5,8 +5,10 @@
 #
 #   autostart.sh app <앱 이름> [프로세스 이름]
 #   autostart.sh utm_vm <VM 이름 또는 UUID>
+#   autostart.sh command <명령> [인자...]
 #
 # 이미 켜져 있으면 아무것도 하지 않고 조용히 끝난다. 그래서 몇 번을 불러도 안전하다.
+# command 는 AUTOSTART_CHECK(있으면)가 성공하면 이미 켜진 것으로 본다.
 #
 # macOS 기본 /bin/bash(3.2)로 돈다. Homebrew 의 bash·coreutils(timeout 등)에 기대지
 # 않는다 — 부팅 직후에는 PATH 에 /opt/homebrew 가 없다.
@@ -134,13 +136,51 @@ start_utm_vm() {
   return 1
 }
 
+# GUI 앱이 아닌 것(colima 같은 CLI 데몬)을 켠다. 명령이 0 으로 끝날 때까지 재시도한다.
+#
+# 확인 명령(AUTOSTART_CHECK)이 성공하면 아무것도 하지 않고 로그도 남기지 않는다. 그게
+# 없으면 interval 마다 "already running" 같은 줄이 로그에 쌓인다. 확인 명령은 공백으로
+# 나눠 실행하므로 인자에 공백이 없는 단순한 명령만 쓴다.
+#
+# 시간 제한을 걸지 않는다. colima start 는 VM 을 처음 띄울 때 몇 분 걸릴 수 있고, 중간에
+# 죽이면 반쯤 뜬 VM 이 남는다. launchd 는 같은 작업을 겹쳐 돌리지 않으므로 오래 걸려도
+# 다음 interval 과 부딪치지 않는다.
+start_command() {
+  [ "$#" -gt 0 ] || {
+    log "command kind needs a command"
+    return 64
+  }
+  local check=${AUTOSTART_CHECK:-}
+  local attempt rc
+  # shellcheck disable=SC2086 # 확인 명령은 일부러 공백으로 나눈다(위 설명).
+  if [ -n "$check" ] && $check >/dev/null 2>&1; then
+    return 0
+  fi
+
+  wait_for_network
+  for ((attempt = 1; attempt <= attempts; attempt++)); do
+    log "running $* (attempt $attempt/$attempts)"
+    "$@"
+    rc=$?
+    if [ "$rc" -eq 0 ]; then
+      log "$1 finished"
+      return 0
+    fi
+    log "$1 failed with $rc"
+    /bin/sleep "$retry_delay"
+  done
+  log "gave up: $* still fails after $attempts attempts"
+  return 1
+}
+
 kind=${1:-}
 [ "$#" -gt 0 ] && shift
 case "$kind" in
   app) start_app "$@" ;;
   utm_vm) start_utm_vm "$@" ;;
+  command) start_command "$@" ;;
   *)
-    log "unknown kind: '$kind' (expected app or utm_vm)"
+    log "unknown kind: '$kind' (expected app, utm_vm or command)"
     exit 64
     ;;
 esac

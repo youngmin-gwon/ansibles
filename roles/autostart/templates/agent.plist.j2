@@ -5,6 +5,8 @@
 {%   set autostart_arguments = [autostart_item.app, autostart_item.process | default(autostart_item.app)] %}
 {% elif autostart_item.kind == 'utm_vm' %}
 {%   set autostart_arguments = [autostart_item.vm] %}
+{% elif autostart_item.kind == 'command' %}
+{%   set autostart_arguments = autostart_item.command %}
 {% endif %}
 <plist version="1.0">
 <dict>
@@ -33,6 +35,15 @@
         <string>{{ autostart_command_timeout }}</string>
         <key>AUTOSTART_UTMCTL</key>
         <string>{{ autostart_utmctl_path }}</string>
+{% if autostart_item.kind == 'command' %}
+        <!-- launchd 의 기본 PATH 에는 /opt/homebrew/bin 이 없다. -->
+        <key>PATH</key>
+        <string>{{ autostart_command_path }}</string>
+{%   if autostart_item.check is defined %}
+        <key>AUTOSTART_CHECK</key>
+        <string>{{ autostart_item.check | join(' ') | e }}</string>
+{%   endif %}
+{% endif %}
     </dict>
     <key>RunAtLoad</key>
     <true/>
@@ -40,6 +51,12 @@
     <!-- 이 간격마다 다시 확인한다. 떠 있으면 스크립트는 아무것도 하지 않는다. -->
     <key>StartInterval</key>
     <integer>{{ autostart_item.interval | int }}</integer>
+{% endif %}
+{% if autostart_item.kind == 'command' %}
+    <!-- 스크립트가 끝나면 launchd 는 같은 프로세스 그룹에 남은 프로세스를 모두 죽인다.
+         colima start 처럼 데몬을 띄우고 돌아오는 명령은 그 데몬이 함께 죽지 않게 둔다. -->
+    <key>AbandonProcessGroup</key>
+    <true/>
 {% endif %}
     <!-- GUI 로그인 세션에서만 올린다. ssh 로만 들어온 세션에서는 open 이 쓸모없다. -->
     <key>LimitLoadToSessionType</key>

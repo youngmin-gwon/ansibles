@@ -1,10 +1,10 @@
 ---
 # 항목 모양을 역할이 시작하기 전에 검사한다. 오타 난 키(intrval 같은)나 없는 kind 가
 # 조용히 무시되면, 재부팅해 보기 전까지 아무것도 안 켜진다는 걸 알 수 없다.
-# kind 별로 꼭 있어야 하는 키(app·vm)는 여기서 표현할 수 없어 tasks/validate.yml 에서 본다.
+# kind 별로 꼭 있어야 하는 키(app·vm·command)는 여기서 표현할 수 없어 tasks/validate.yml 에서 본다.
 argument_specs:
   main:
-    short_description: Start GUI apps and UTM VMs at login, idempotently
+    short_description: Start GUI apps, UTM VMs and CLI daemons at login, idempotently
     options:
       autostart_items:
         type: list
@@ -17,7 +17,7 @@ argument_specs:
           kind:
             type: str
             required: true
-            choices: [app, utm_vm]
+            choices: [app, utm_vm, command]
           state:
             type: str
             default: present
@@ -30,6 +30,12 @@ argument_specs:
             type: str
           vm:
             type: str
+          command:
+            type: list
+            elements: str
+          check:
+            type: list
+            elements: str
           interval:
             type: int
           wait_for_network:
@@ -54,6 +60,8 @@ argument_specs:
       autostart_command_timeout:
         type: int
       autostart_utmctl_path:
+        type: str
+      autostart_command_path:
         type: str
       autostart_require_unattended_boot:
         type: bool
