@@ -28,15 +28,26 @@
   changed_when: true
   tags: macos, legacy_cleanup, privileged
 
-- name: Remove the launchd plists of {{ legacy_cleanup_cask.name }}
-  ansible.builtin.file:
+# 남은 파일만 root 로 지운다. 이미 치운 기계에서는 sudo 를 부르지 않는다.
+- name: Look for the launchd plists of {{ legacy_cleanup_cask.name }}
+  ansible.builtin.stat:
     path: "{{ item.1 }}/{{ item.0 }}.plist"
-    state: absent
   loop: >-
     {{ legacy_cleanup_cask.launchd | default([])
        | product(['/Library/LaunchDaemons', '/Library/LaunchAgents']) | list }}
   loop_control:
     label: "{{ item.1 }}/{{ item.0 }}.plist"
+  register: legacy_cleanup_cask_plists
+  become: false
+  tags: macos, legacy_cleanup, privileged
+
+- name: Remove the launchd plists of {{ legacy_cleanup_cask.name }}
+  ansible.builtin.file:
+    path: "{{ item.stat.path }}"
+    state: absent
+  loop: "{{ legacy_cleanup_cask_plists.results | selectattr('stat.exists') | list }}"
+  loop_control:
+    label: "{{ item.stat.path }}"
   become: true
   tags: macos, legacy_cleanup, privileged
 

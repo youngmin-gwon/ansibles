@@ -138,9 +138,8 @@ remote_access_casks:
 #
 # unbound 는 여기 넣지 않는다. 손으로 깐 게 아니라 gnutls 의 의존성이라
 # (gnutls ← ffmpeg·gnupg·qemu …) 지우면 그쪽이 깨진다. brew 가 알아서 관리한다.
-legacy_cleanup_formulae:
-  # group_vars/all 의 목록(이 파일이 덮어쓰므로 그대로 옮겨 적는다).
-  - openssh
+# group_vars/all 의 legacy_cleanup_formulae 에 더해 치운다.
+legacy_cleanup_group_formulae:
   # Rust 툴체인 관리자. Rust 는 개발 기기(dev 플레이의 rust 역할)에만 둔다. 홈랩에는
   # 예전에 손으로 깐 것이 남아 있었다. 툴체인(~/.rustup)은 rustup 으로 먼저 지운다.
   - rustup

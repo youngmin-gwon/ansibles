@@ -1,11 +1,18 @@
 ---
+# group_vars 는 합쳐지지 않고 덮어쓴다. 모든 기기 목록(legacy_cleanup_formulae)과 그룹 목록
+# (legacy_cleanup_group_formulae)을 따로 두고 여기서 합친다.
+- name: Combine the formula lists of every machine and of this group
+  ansible.builtin.set_fact:
+    legacy_cleanup_formulae_merged: "{{ (legacy_cleanup_formulae + legacy_cleanup_group_formulae) | unique }}"
+  tags: macos, legacy_cleanup
+
 # 사용자 LaunchAgent 부터 내린다. formula 를 먼저 지우면 에이전트가 없는 실행 파일을
 # 계속 다시 띄우려 한다.
 - name: Remove unused launch agents
   ansible.builtin.include_tasks: launch_agent.yml
   loop: >-
     {{ (legacy_cleanup_launch_agents
-        + (legacy_cleanup_formulae | map('regex_replace', '^', 'homebrew.mxcl.') | list))
+        + (legacy_cleanup_formulae_merged | map('regex_replace', '^', 'homebrew.mxcl.') | list))
        | unique }}
   loop_control:
     loop_var: legacy_cleanup_label
@@ -16,7 +23,7 @@
 - name: Look for installed formulae that still need the ones to remove
   ansible.builtin.command:
     argv: [brew, uses, --installed, "{{ item }}"]
-  loop: "{{ legacy_cleanup_formulae }}"
+  loop: "{{ legacy_cleanup_formulae_merged }}"
   register: legacy_cleanup_dependents
   changed_when: false
   check_mode: false
@@ -29,7 +36,7 @@
       - item.stdout | trim | length == 0
     fail_msg: >-
       {{ item.item }} is still needed by: {{ item.stdout_lines | join(', ') }}.
-      Remove it from legacy_cleanup_formulae (or remove those first).
+      Remove it from legacy_cleanup_formulae_merged (or remove those first).
     quiet: true
   loop: "{{ legacy_cleanup_dependents.results }}"
   loop_control:
@@ -38,10 +45,10 @@
 
 - name: Uninstall unused Homebrew formulae
   community.general.homebrew:
-    name: "{{ legacy_cleanup_formulae }}"
+    name: "{{ legacy_cleanup_formulae_merged }}"
     state: absent
   become: false
-  when: legacy_cleanup_formulae | length > 0
+  when: legacy_cleanup_formulae_merged | length > 0
   tags: macos, legacy_cleanup
 
 - name: Uninstall unused Homebrew casks

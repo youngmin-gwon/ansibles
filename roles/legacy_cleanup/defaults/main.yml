@@ -12,7 +12,11 @@
 #
 # brew uninstall 은 돌고 있는 서비스를 내리지 않고 plist 도 지우지 않는다. 그렇게 남은
 # 에이전트는 없는 실행 파일을 KeepAlive 로 계속 다시 띄우려 한다(ser2net 이 그랬다).
+#
+# legacy_cleanup_formulae 는 group_vars/all 에, 한 그룹에서만 치울 것은
+# legacy_cleanup_group_formulae 에 적는다. 둘을 합쳐서 치운다.
 legacy_cleanup_formulae: []
+legacy_cleanup_group_formulae: []
 
 # formula 서비스 말고도 내릴 사용자 LaunchAgent 라벨(~/Library/LaunchAgents/<라벨>.plist).
 legacy_cleanup_launch_agents: []
