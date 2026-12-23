@@ -63,10 +63,9 @@
   become: false
   tags: macos
 
-- name: Install Homebrew mas packages
-  community.general.mas:
-    state: present
-    id: "{{ packages_app_store }}"
-    upgrade_all: false
-  become: false
+- name: Install App Store apps
+  ansible.builtin.include_role:
+    name: mas_app
+  vars:
+    mas_app_ids: "{{ packages_app_store }}"
   tags: macos

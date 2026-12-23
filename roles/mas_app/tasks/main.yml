@@ -1,0 +1,40 @@
+---
+- name: List the installed App Store apps
+  ansible.builtin.command: mas list
+  register: mas_app_list
+  changed_when: false
+  check_mode: false
+  # --check 에서는 mas 가 아직 없을 수 있다.
+  failed_when: mas_app_list.rc != 0 and not ansible_check_mode
+  become: false
+  tags: always
+
+- name: Work out which apps are missing
+  ansible.builtin.set_fact:
+    mas_app_missing: >-
+      {{ mas_app_ids | map('int')
+         | difference(mas_app_list.stdout | default('') | regex_findall('(?m)^\s*(\d+)\s') | map('int')) | list }}
+  tags: always
+
+- name: Install the missing apps
+  when: mas_app_missing | length > 0
+  tags: always
+  block:
+    - name: Install the missing App Store apps
+      community.general.mas:
+        id: "{{ mas_app_missing }}"
+        state: present
+      when: mas_app_list.rc == 0
+      become: true
+  rescue:
+    - name: Say which apps to install by hand
+      ansible.builtin.debug:
+        msg: >-
+          App Store 앱을 설치하지 못했습니다(ID {{ mas_app_missing | join(', ') }}). App Store 앱에
+          로그인했는지 확인하고 다시 실행하거나 직접 설치하세요.
+          이유: {{ ansible_failed_result.msg | default('알 수 없음') }}
+
+    - name: Stop because the app is required
+      ansible.builtin.fail:
+        msg: 뒤의 작업에 필요한 앱이라 멈춥니다.
+      when: mas_app_required | bool

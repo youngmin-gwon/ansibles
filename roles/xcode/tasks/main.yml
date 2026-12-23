@@ -23,10 +23,11 @@
   tags: macos
 
 - name: Install Xcode via App Store (mas) if not found
-  community.general.mas:
-    id: 497799835
-    state: present
-  become: false
+  ansible.builtin.include_role:
+    name: mas_app
+  vars:
+    mas_app_ids: [497799835]
+    mas_app_required: true
   when:
     - found_xcode_apps.matched == 0
   tags: macos

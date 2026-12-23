@@ -1,0 +1,11 @@
+---
+argument_specs:
+  main:
+    short_description: Install missing Mac App Store apps, using root only when something is missing
+    options:
+      mas_app_ids:
+        type: list
+        elements: int
+        required: true
+      mas_app_required:
+        type: bool
