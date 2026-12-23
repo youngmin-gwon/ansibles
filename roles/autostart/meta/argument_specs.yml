@@ -65,6 +65,8 @@ argument_specs:
         type: int
       autostart_utmctl_path:
         type: str
+      autostart_pause_directory:
+        type: str
       autostart_command_path:
         type: str
       autostart_require_unattended_boot:

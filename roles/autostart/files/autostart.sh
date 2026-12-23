@@ -21,6 +21,8 @@ network_timeout=${AUTOSTART_NETWORK_TIMEOUT:-120}
 command_timeout=${AUTOSTART_COMMAND_TIMEOUT:-30}
 utmctl=${AUTOSTART_UTMCTL:-/Applications/UTM.app/Contents/MacOS/utmctl}
 
+pause_file=${AUTOSTART_PAUSE_DIR:+$AUTOSTART_PAUSE_DIR/$name}
+
 log() {
   printf '%s [%s] %s\n' "$(/bin/date '+%Y-%m-%d %H:%M:%S')" "$name" "$*"
 }
@@ -193,6 +195,17 @@ start_command() {
   log "gave up: $* still fails after $attempts attempts"
   return 1
 }
+
+# 다른 작업(utm 역할이 VM 설정을 바꾸는 중 등)이 이 항목을 잠깐 멈춰 두었으면 아무것도
+# 하지 않는다. 그 작업이 죽어 표시가 남았을 때를 대비해 1시간 넘은 표시는 무시하고 지운다.
+if [ -n "$pause_file" ] && [ -e "$pause_file" ]; then
+  if [ -n "$(/usr/bin/find "$pause_file" -mmin +60 2>/dev/null)" ]; then
+    log "removing stale pause file $pause_file"
+    /bin/rm -f "$pause_file"
+  else
+    exit 0
+  fi
+fi
 
 kind=${1:-}
 [ "$#" -gt 0 ] && shift

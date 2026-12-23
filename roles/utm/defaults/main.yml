@@ -17,6 +17,12 @@ utm_auto_terminate: false
 #   shutdown_command  (선택) 설정을 바꾸려고 VM 을 끌 때 Mac 에서 실행할 명령(argv 목록).
 #             없으면 UTM 의 전원 끄기 요청(ACPI)을 보낸다. 게스트가 그 요청을 무시하면
 #             (HAOS 가 그렇다) 게스트 안에서 끄는 명령을 적는다.
+#   shutdown_check  (선택) shutdown_command 를 부르기 전에 돌려 볼 명령. 0 이 아니면 VM 을
+#             끄지 않고 멈춘다. ssh 로 끄면 접속 실패도 끊긴 연결과 같은 255 로 끝나서,
+#             끄기 명령의 결과만으로는 "꺼지는 중" 과 "들어가지도 못함" 을 가를 수 없다.
+#   autostart_name  (선택) 이 VM 을 켜 두는 autostart 항목의 이름. 주면 VM 을 끄고 다시
+#             켜는 동안 그 항목을 멈춰 둔다(group_vars/all/paths.yml 의 autostart_pause_directory).
+#             안 그러면 감시 에이전트가 꺼진 VM 을 보고 도중에 다시 켠다.
 #   usb       VM 에 붙일 USB 장치 "VID:PID" 목록(utmctl usb list). 실행 때 붙인다.
 #             재부팅 뒤 다시 붙이는 것은 autostart 의 utm_vm 항목(같은 usb 키)이 한다.
 utm_vms: []

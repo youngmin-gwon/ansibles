@@ -8,9 +8,20 @@
   become: false
   tags: macos
 
+# 소켓 파일이 있는지(creates)로는 부족하다. colima 가 비정상으로 끝나면 소켓 파일이 남아
+# 시작을 건너뛰고, 뒤의 docker_container 가 실패한다. colima 에게 직접 묻는다.
+- name: Check whether colima is running
+  ansible.builtin.command: colima status
+  register: docker_colima_status
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: false
+  tags: macos
+
 - name: Start Docker daemon
   ansible.builtin.command: colima start
-  args:
-    creates: /Users/{{ ansible_facts['user_id'] }}/.colima/default/docker.sock # Colima가 이미 실행 중이면 다시 시작하지 않음
+  when: docker_colima_status.rc != 0
+  changed_when: true
   become: false
   tags: macos

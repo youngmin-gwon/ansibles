@@ -77,11 +77,11 @@
     # vaultwarden 컨테이너가 있어야 스냅샷을 뜬다.
     - { role: vaultwarden_backup, tags: vaultwarden_backup }
     - { role: autostart, tags: autostart }
-    # UTM 은 autostart 의 utm 항목이 깐다. VM 을 화면 없이 돌리고 시리얼 콘솔을 둔다.
-    # 바꿀 게 있으면 VM 을 잠깐 껐다 켜므로, 그 VM 에 붙는 HA 백업보다 먼저.
-    - { role: utm, tags: utm }
-    # HA 백업을 VM 밖(iCloud Drive)으로. VM 을 띄우는 autostart 다음.
+    # HA 백업을 VM 밖(iCloud Drive)으로. VM 을 띄우는 autostart 다음. HA 에 들어가는 SSH 키를
+    # 만들므로, 그 키로 HA 를 끄는 utm 보다 먼저.
     - { role: homeassistant_backup, tags: homeassistant_backup }
+    # UTM 은 autostart 의 utm 항목이 깐다. VM 을 화면 없이 돌리고 시리얼 콘솔을 둔다.
+    - { role: utm, tags: utm }
   handlers: *shell_handlers
 
 # 모든 기기에서 맨 마지막에 돈다. 첫 실행만을 위해 bootstrap 이 받아 둔 것을 치운다.

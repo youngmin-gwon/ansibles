@@ -16,6 +16,7 @@
   loop:
     - "{{ autostart_script_directory }}"
     - "{{ autostart_log_directory }}"
+    - "{{ autostart_pause_directory }}"
   become: false
   tags: macos, autostart
 

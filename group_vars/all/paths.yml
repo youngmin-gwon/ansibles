@@ -12,3 +12,8 @@ github_ssh_auth_key_path: "{{ home_path }}/.ssh/github_auth_ed25519"
 github_ssh_auth_public_key_path: "{{ github_ssh_auth_key_path }}.pub"
 github_ssh_signing_key_path: "{{ home_path }}/.ssh/github_signing_ed25519"
 github_ssh_signing_public_key_path: "{{ github_ssh_signing_key_path }}.pub"
+
+# autostart 의 감시 에이전트를 잠깐 멈추는 표시 파일을 두는 곳. 파일 이름은 autostart 항목
+# 이름이다. utm 역할이 VM 설정을 바꾸려고 VM 을 끄는 동안 autostart 가 "꺼져 있네" 하고
+# 다시 켜 버리지 않게 한다. 두 역할이 같은 곳을 봐야 하므로 여기 한 번만 적는다.
+autostart_pause_directory: "{{ home_path }}/Library/Application Support/autostart/paused"

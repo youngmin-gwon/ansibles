@@ -26,9 +26,17 @@ argument_specs:
             type: list
             elements: str
             default: []
+          shutdown_check:
+            type: list
+            elements: str
+            default: []
+          autostart_name:
+            type: str
       utm_restart_to_apply:
         type: bool
       utm_stop_timeout:
         type: int
       utm_utmctl_path:
+        type: str
+      autostart_pause_directory:
         type: str

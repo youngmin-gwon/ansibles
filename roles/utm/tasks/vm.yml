@@ -43,6 +43,49 @@
     - name: Apply the settings | {{ utm_vm.name }}
       when: utm_vm_state.status == 'stopped' or utm_restart_to_apply
       block:
+        - name: Ensure the autostart pause directory | {{ utm_vm.name }}
+          ansible.builtin.file:
+            path: "{{ autostart_pause_directory }}"
+            state: directory
+            mode: "0755"
+          when:
+            - utm_vm.autostart_name is defined
+            - utm_vm_state.status != 'stopped'
+          become: false
+
+        - name: Pause the autostart agent for the VM | {{ utm_vm.name }}
+          ansible.builtin.file:
+            path: "{{ autostart_pause_directory }}/{{ utm_vm.autostart_name }}"
+            state: touch
+            mode: "0644"
+          when:
+            - utm_vm.autostart_name is defined
+            - utm_vm_state.status != 'stopped'
+          become: false
+
+        - name: Check that the VM can be shut down | {{ utm_vm.name }}
+          ansible.builtin.command:
+            argv: "{{ utm_vm.shutdown_check }}"
+          register: utm_vm_shutdown_check
+          when:
+            - utm_vm_state.status != 'stopped'
+            - utm_vm.shutdown_check | default([]) | length > 0
+          changed_when: false
+          failed_when: false
+          check_mode: false
+          timeout: 60
+          become: false
+
+        - name: Stop when the VM cannot be shut down | {{ utm_vm.name }}
+          ansible.builtin.assert:
+            that:
+              - utm_vm_shutdown_check is skipped or utm_vm_shutdown_check.rc == 0
+            fail_msg: >-
+              {{ utm_vm.name }} 을 끄기 전 확인({{ utm_vm.shutdown_check | join(' ') }})이
+              실패했습니다: {{ (utm_vm_shutdown_check.stderr | default('')) | trim }}.
+              VM 은 그대로 두었습니다. 접속 문제를 고친 뒤 다시 실행하세요.
+            quiet: true
+
         # 게스트가 스스로 정리하고 꺼지게 한다. 강제로 끄지 않는다(HA 의 DB 가 깨질 수 있다).
         # shutdown_command 가 있으면 그것을, 없으면 UTM 의 전원 끄기 요청(ACPI)을 쓴다.
         # HAOS 는 ACPI 요청을 무시하므로 HA 쪽은 shutdown_command 로 끈다.
@@ -111,8 +154,16 @@
           changed_when: false
           timeout: 60
           become: false
+      always:
+        - name: Resume the autostart agent for the VM | {{ utm_vm.name }}
+          ansible.builtin.file:
+            path: "{{ autostart_pause_directory }}/{{ utm_vm.autostart_name }}"
+            state: absent
+          when: utm_vm.autostart_name is defined
+          become: false
 
 # 이미 붙어 있으면 utmctl 이 "already connected" 를 내고 아무것도 바꾸지 않는다.
+# 붙이지 못해도 실패로 멈추지 않는다(동글이 빠져 있을 수 있다). 아래에서 알리기만 한다.
 - name: Connect USB devices | {{ utm_vm.name }}
   ansible.builtin.command:
     argv: ["{{ utm_utmctl_path }}", usb, connect, "{{ utm_vm.name }}", "{{ item }}"]
@@ -122,11 +173,25 @@
   when:
     - utm_vm_state | length > 0
     - utm_vm_state.status != 'stopped'
-  changed_when: "'already connected' not in (utm_usb_connect.stdout ~ utm_usb_connect.stderr)"
-  failed_when: >-
-    utm_usb_connect.rc != 0
-    or ('already connected' not in (utm_usb_connect.stdout ~ utm_usb_connect.stderr)
-        and (utm_usb_connect.stdout ~ utm_usb_connect.stderr) | trim | length > 0)
+  changed_when: >-
+    utm_usb_connect.rc == 0
+    and 'already connected' not in (utm_usb_connect.stdout ~ utm_usb_connect.stderr)
+  failed_when: false
   timeout: 60
   become: false
+  tags: macos, utm
+
+- name: Report USB devices that could not be connected | {{ utm_vm.name }}
+  ansible.builtin.debug:
+    msg: >-
+      {{ item.item }} 를 {{ utm_vm.name }} 에 붙이지 못했습니다:
+      {{ (item.stdout ~ ' ' ~ item.stderr) | trim }}. 동글이 꽂혀 있는지(utmctl usb list)
+      확인하세요.
+  loop: "{{ utm_usb_connect.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item | default('') }}"
+  when:
+    - item is not skipped
+    - item.rc != 0
+    - "'already connected' not in (item.stdout ~ item.stderr)"
   tags: macos, utm

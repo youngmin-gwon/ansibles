@@ -16,3 +16,7 @@ vaultwarden_admin_token: "{{ lookup('secret', 'vaultwarden_admin_token') }}"
 
 # 토큰이 있으면 켜고, 없으면 끈다. 토큰을 넣어 두고도 끄고 싶을 때만 false 로 넘긴다.
 vaultwarden_admin_enabled: "{{ vaultwarden_admin_token | length > 0 }}"
+
+# 지금 컨테이너에 ADMIN_TOKEN 이 있는데 이번에 토큰이 없으면(파일이 사라졌을 때 등) 멈춘다.
+# 관리자 페이지를 일부러 끌 때만 true 로 넘긴다.
+vaultwarden_admin_allow_removal: false

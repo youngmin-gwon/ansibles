@@ -5,9 +5,38 @@
       {{ shared_data_directory ~ '/Vaultwarden' if is_macos else '/var/lib/vaultwarden' }}
   tags: unix
 
-- name: Ensure Docker exists
-  ansible.builtin.include_role:
-    name: docker
+# DOMAIN 은 이 기계의 tailnet 이름으로 만든다(group_vars/home_lab 의 vaultwarden_domain).
+# 그 이름은 tailscale 역할이 읽어 두지만, --tags vaultwarden 처럼 그 역할을 건너뛰면 없다.
+# 그때만 여기서 읽는다(읽기만 한다).
+- name: Read this machine's tailnet name
+  ansible.builtin.command: "{{ tailscale_cli_path | default('/opt/homebrew/bin/tailscale') }} status --json --peers=false"
+  register: vaultwarden_tailscale_status
+  when: tailscale_self_dns_name is not defined
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: false
+  tags: unix
+
+- name: Remember this machine's tailnet name
+  ansible.builtin.set_fact:
+    tailscale_self_dns_name: >-
+      {{ ((vaultwarden_tailscale_status.stdout | from_json).Self.DNSName | default(''))
+         | regex_replace('\.$', '')
+         if vaultwarden_tailscale_status.rc | default(1) == 0 else '' }}
+  when: vaultwarden_tailscale_status is not skipped
+  tags: unix
+
+# 이름을 못 읽으면 DOMAIN 이 "https://" 같은 값이 되거나 빠지고, 그 차이 때문에 컨테이너가
+# 다시 만들어진다. 그러기 전에 멈춘다.
+- name: Require a complete Vaultwarden domain
+  ansible.builtin.assert:
+    that:
+      - vaultwarden_domain | length == 0 or vaultwarden_domain is match('^https://[^/:.]+\.[^/:]+')
+    fail_msg: >-
+      Vaultwarden 의 DOMAIN 을 만들 수 없습니다(지금 값: "{{ vaultwarden_domain }}").
+      Tailscale 이 로그인돼 있는지 확인하세요(tailscale status). 컨테이너는 건드리지 않았습니다.
+    quiet: true
   tags: unix
 
 - name: Ensure Vaultwarden directories exist
@@ -26,6 +55,37 @@
     vaultwarden_admin_token: "{{ vaultwarden_admin_token }}"
     vaultwarden_admin_enabled: "{{ vaultwarden_admin_enabled | bool }}"
   no_log: true
+  tags: unix
+
+# 비밀값 파일이 사라졌거나 찾는 순서가 바뀌어 토큰이 빈 값이 되면, 아래 태스크가 조용히
+# ADMIN_TOKEN 을 빼고 컨테이너를 다시 만든다 — 관리자 페이지가 꺼진다. 일부러 끄는 것이
+# 아니라면 그러기 전에 멈춘다. 일부러 끌 때는 -e vaultwarden_admin_allow_removal=true.
+- name: Read the running Vaultwarden container
+  community.docker.docker_container_info:
+    name: vaultwarden
+  register: vaultwarden_container_info
+  become: "{{ become_enabled }}"
+  environment:
+    DOCKER_HOST: "{{ docker_host_env }}"
+  check_mode: false
+  # 결과에 컨테이너 환경 변수(ADMIN_TOKEN 해시)가 들어 있다.
+  no_log: true
+  tags: unix
+
+- name: Refuse to drop the admin token by accident
+  ansible.builtin.assert:
+    that:
+      - >-
+        vaultwarden_admin_enabled | bool
+        or vaultwarden_admin_allow_removal | bool
+        or not vaultwarden_container_info.exists
+        or (vaultwarden_container_info.container.Config.Env | default([])
+            | select('match', '^ADMIN_TOKEN=') | list | length == 0)
+    fail_msg: >-
+      지금 컨테이너에는 ADMIN_TOKEN 이 있는데 이번 실행은 토큰을 찾지 못했습니다
+      (~/.config/ansibles/secrets.yml 의 vaultwarden_admin_token 을 확인하세요). 이대로면
+      관리자 페이지가 꺼지므로 멈춥니다. 일부러 끄려면 -e vaultwarden_admin_allow_removal=true.
+    quiet: true
   tags: unix
 
 - name: Validate the optional Vaultwarden admin token
