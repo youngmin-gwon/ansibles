@@ -1,15 +1,8 @@
 ---
 - name: Ensure bat in macOS
   ansible.builtin.include_tasks: macos/install.yml
-  when: ansible_facts['os_family'] == "Darwin"
   tags: macos
 
-- name: Ensure bat in debian
-  ansible.builtin.include_tasks: debian/install.yml
-  when: ansible_facts['os_family'] == "Debian"
-  tags: debian
-
-# zsh 설정은 이 역할의 파일 하나에 통째로 쓴다(구조는 roles/zsh/tasks/main.yml).
 - name: Add the bat alias to zsh
   ansible.builtin.copy:
     dest: "{{ zsh_snippet_directory }}/50-bat.zsh"

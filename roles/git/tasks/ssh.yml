@@ -115,5 +115,4 @@
     launch_agent_plist:
       ProgramArguments: [/usr/bin/ssh-add, --apple-load-keychain, -q]
       RunAtLoad: true
-  when: ansible_facts['os_family'] == "Darwin"
   tags: macos

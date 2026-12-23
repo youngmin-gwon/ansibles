@@ -1,5 +1,4 @@
 ---
 - name: Remove unused software on macOS
   ansible.builtin.include_tasks: macos.yml
-  when: is_macos
   tags: macos, legacy_cleanup

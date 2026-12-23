@@ -1,7 +1,7 @@
 ---
 - name: Work out the plist path of {{ launch_agent_label }}
   ansible.builtin.set_fact:
-    launch_agent_path: "{{ ansible_facts['user_dir'] }}/Library/LaunchAgents/{{ launch_agent_label }}.plist"
+    launch_agent_path: "{{ launch_agents_directory }}/{{ launch_agent_label }}.plist"
   tags: always
 
 - name: Write the launch agent {{ launch_agent_label }}

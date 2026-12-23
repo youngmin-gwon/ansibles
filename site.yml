@@ -20,6 +20,14 @@
     # 실패한다(homebrew 모듈은 스스로 찾지만 command 는 그렇지 않다). 연결이 local 이라
     # 제어 쪽 PATH 를 그대로 쓴다. ansible_facts 는 Gathering Facts 때는 아직 없다.
     PATH: "/opt/homebrew/bin:/opt/homebrew/sbin:{{ lookup('ansible.builtin.env', 'PATH') }}"
+  # 역할들은 macOS 만 다룬다(Homebrew·launchd·defaults). 다른 OS 에서는 처음에 멈춘다.
+  pre_tasks:
+    - name: Require macOS
+      ansible.builtin.assert:
+        that: ansible_facts['system'] == 'Darwin'
+        fail_msg: 이 플레이북은 macOS 만 지원합니다({{ ansible_facts['system'] }}).
+        quiet: true
+      tags: always
   roles:
     - { role: os_settings, tags: os_settings }
     - { role: package_manager, tags: package_manager }

@@ -1,62 +1,16 @@
 ---
-template_config_delimiter: "# TEMPLATE CONFIG"
-custom_config_start_delimiter: "# START CUSTOM CONFIG"
-custom_config_end_delimiter: "# END CUSTOM CONFIG"
-
 is_local_connection: "{{ ansible_connection == 'local' }}"
 timezone: "Asia/Seoul"
 
-# 셸 설정을 어느 파일에 쓸지 한 곳에서 정한다.
-#
-# 예전에는 역할마다 파일명을 직접 적었고, 그래서 같은 성격의 설정이 두 파일로 갈렸다 —
-# gpg·rust·package_manager 는 .bashrc 에, starship 은 이름만 .zshrc 이고 실제로는 .bashrc 에.
-# zsh 를 쓰는 기계에서는 그 설정들이 아무 효과가 없었다.
-#
-# 게다가 zsh 역할이 매 실행마다 .zshrc 를 템플릿에서 새로 만들어 CUSTOM CONFIG 구간을
-# 비운다. .zshrc 에 쓰는 역할만 자기 블록을 되돌려 놓으므로, .bashrc 쪽 설정은 되돌아오지
-# 않는다. 조용히 사라지는 설정의 정체가 이것이었다.
-#
-# 셸 이름은 파일명에서 뽑는다(.zshrc -> zsh). bash 도 쓰게 되면 여기 한 줄 더하면 되고,
-# 역할은 하나도 고치지 않아도 된다.
-shell_rc_files:
-  - .zshrc
-
-# 위에서 뽑은 셸 이름(.zshrc -> zsh). 도트파일 경로가 셸 이름으로 갈라지기 때문에 필요하다.
-#
-#   {{ dotfiles_directory_path }}/{{ shell }}/aliases.{{ shell }}
-#   {{ dotfiles_directory_path }}/{{ shell }}/configs.{{ shell }}
-#
-# helix·lsd·ripgrep 은 이 경로를 bash 로 못 박아 두고 있었는데, bash 역할이 플레이북에
-# 없어 ~/.config/bash 가 아예 만들어지지 않는다. 그래서 lineinfile 이 "Destination ...
-# does not exist" 로 실패했다. 파일명에서 유도하면 셸을 바꿔도 따라온다.
-shell_names: "{{ shell_rc_files | map('regex_replace', '^\\.(.+)rc$', '\\1') | list }}"
-
-# OS 별로 갈리는 공통값.
-#
-# 예전에는 아래 값들이 role 마다 os_config 딕셔너리로 복붙돼 있었다. docker_host_env 와
-# become_enabled 는 kavita·homeassistant·nginx·vaultwarden·z2m 다섯 곳에 글자 하나까지
-# 같은 내용으로 들어 있었고, colima 소켓 경로를 한 번 바꾸려면 다섯 군데를 찾아 고쳐야
-# 했다. role 마다 실제로 다른 건 디렉터리 이름 하나뿐이다. 그 하나만 role 에 남긴다.
-is_macos: "{{ ansible_facts['system'] == 'Darwin' }}"
-
-# colima 는 사용자 홈 아래에 소켓을 만든다. Linux 는 시스템 소켓을 쓴다.
-docker_host_env: >-
-  {{ 'unix:///Users/' ~ ansible_facts['user_id'] ~ '/.colima/default/docker.sock'
-     if is_macos else 'unix:///var/run/docker.sock' }}
-
-# macOS 에서는 colima 가 사용자 권한으로 돌아 sudo 가 필요 없다.
-become_enabled: "{{ not is_macos }}"
+# docker 는 colima 가 사용자 홈 아래에 만든 소켓으로 간다. launchd 로 도는 스크립트에는
+# docker context 설정이 안 보일 수 있어 경로를 직접 넘긴다.
+docker_host_env: "unix://{{ ansible_facts['user_dir'] }}/.colima/default/docker.sock"
 
 # 여러 서비스가 데이터 디렉터리를 나란히 두는 곳.
-shared_data_directory: >-
-  {{ ansible_facts['user_dir'] ~ '/Library/Application Support'
-     if is_macos else '/mnt/shared' }}
+shared_data_directory: "{{ ansible_facts['user_dir'] }}/Library/Application Support"
 
-# launchd 와 systemd 의 차이.
-service_manager_directory: >-
-  {{ ansible_facts['user_dir'] ~ '/Library/LaunchAgents'
-     if is_macos else '/etc/systemd/system' }}
-service_file_format: "{{ 'plist' if is_macos else 'service' }}"
+# 사용자 LaunchAgent 를 두는 곳.
+launch_agents_directory: "{{ ansible_facts['user_dir'] }}/Library/LaunchAgents"
 
 # 모든 기기에서 치울 것. 키 설명은 roles/legacy_cleanup/defaults/main.yml.
 # 한 그룹에서만 치울 것은 그 그룹의 legacy_cleanup_group_formulae 에 적는다(합쳐진다).

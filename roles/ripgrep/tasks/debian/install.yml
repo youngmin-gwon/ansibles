@@ -1,7 +1,0 @@
----
-- name: Ensure ripgrep is installed on Debian-based systems
-  ansible.builtin.apt:
-    name: ripgrep
-    state: present
-  become: true
-  tags: debian

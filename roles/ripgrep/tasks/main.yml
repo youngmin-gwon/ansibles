@@ -1,16 +1,8 @@
 ---
 - name: Ensure ripgrep in macOS
   ansible.builtin.include_tasks: macos/install.yml
-  when: ansible_facts['os_family'] == "Darwin"
   tags: macos
 
-- name: Ensure ripgrep in debian
-  ansible.builtin.include_tasks: debian/install.yml
-  when: ansible_facts['os_family'] == "Debian"
-  tags: debian
-
-# 예전에는 alias grep='rg' 를 넣었다. 옵션이 다른(-E·-v 등) grep 을 쓰는 명령과 스크립트가
-# 조용히 다르게 동작해서 뺐다. ripgrep 은 rg 로 부른다. 그래서 zsh 설정 파일이 없다.
 - name: Remove the old ripgrep zsh snippet
   ansible.builtin.file:
     path: "{{ zsh_snippet_directory }}/50-ripgrep.zsh"

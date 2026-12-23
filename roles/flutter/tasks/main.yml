@@ -8,7 +8,6 @@
   args:
     creates: /Library/Apple/usr/libexec/oah/libRosettaRuntime
   when:
-    - ansible_facts['os_family'] == "Darwin"
     - ansible_facts['architecture'] == "arm64"
   become: false
   tags: macos

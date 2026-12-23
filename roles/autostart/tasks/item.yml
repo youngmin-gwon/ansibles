@@ -27,7 +27,7 @@
 # 다음 로그인부터 사라진다.
 - name: Remove the app-owned launch agents replaced by {{ autostart_item.name }}
   ansible.builtin.file:
-    path: "{{ service_manager_directory }}/{{ item }}.{{ service_file_format }}"
+    path: "{{ launch_agents_directory }}/{{ item }}.plist"
     state: absent
   loop: "{{ autostart_item.replaces | default([]) }}"
   become: false

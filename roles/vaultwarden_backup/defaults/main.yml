@@ -5,11 +5,8 @@
 # 하지만 읽기 전용이고, 첨부 파일·Send 는 서버에만 있다. 그래서 기계 밖(기본은 iCloud
 # Drive)에 사본을 둔다. 스냅샷을 뜨는 방법과 묶는 내용은 files/vaultwarden-backup.sh 머리말.
 
-# 백업할 데이터 디렉터리. vaultwarden 역할이 컨테이너의 /data 로 거는 곳과 같아야 한다.
-# 그 역할의 vaultwarden_data_directory 를 빌려 쓰지 않는 이유: 그 값은 태스크(set_fact)가
-# 정하고 defaults 에는 Linux 경로가 들어 있다. --tags vaultwarden_backup 로 이 역할만 돌리면
-# set_fact 가 건너뛰어져 Linux 경로가 잡힌다. 그래서 같은 식을 여기 적는다.
-vaultwarden_backup_source: "{{ shared_data_directory }}/Vaultwarden"
+# 백업할 데이터 디렉터리. vaultwarden 역할이 컨테이너의 /data 로 거는 곳(group_vars/home_lab).
+vaultwarden_backup_source: "{{ vaultwarden_data_directory }}"
 
 # 백업을 둘 곳. iCloud Drive 의 로컬 폴더에 두면 macOS 가 알아서 올린다.
 vaultwarden_backup_destination: >-

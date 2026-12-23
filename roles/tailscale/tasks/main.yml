@@ -1,8 +1,5 @@
 ---
-# cask 와 메뉴 막대 앱은 macOS 에만 있다. Linux 서버로 옮기면 패키지 저장소와 systemd 의
-# tailscaled 로 깔게 되고, 그때는 여기에 debian.yml 을 나란히 두면 된다. serve.yml 은
-# CLI 만 쓰므로 그대로 다시 쓸 수 있다.
+# cask 와 메뉴 막대 앱은 macOS 에만 있다.
 - name: Set up Tailscale on macOS
   ansible.builtin.include_tasks: macos.yml
-  when: is_macos
   tags: macos, tailscale

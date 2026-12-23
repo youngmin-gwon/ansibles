@@ -1,7 +1,6 @@
 ---
 - name: Ensure yazi in macOS
   ansible.builtin.include_tasks: macos.yml
-  when: ansible_facts['os_family'] == "Darwin"
   tags: macos
 
 # y 로 yazi 를 열고, 나올 때 그 디렉터리로 옮겨 간다. 예전에는 bash 에만 넣어 zsh 에는

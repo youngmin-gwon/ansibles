@@ -19,7 +19,7 @@
 
 - name: Remove the plist of {{ legacy_cleanup_label }}
   ansible.builtin.file:
-    path: "{{ service_manager_directory }}/{{ legacy_cleanup_label }}.{{ service_file_format }}"
+    path: "{{ launch_agents_directory }}/{{ legacy_cleanup_label }}.plist"
     state: absent
   become: false
   tags: macos, legacy_cleanup

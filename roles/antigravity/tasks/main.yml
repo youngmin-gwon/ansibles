@@ -1,7 +1,6 @@
 ---
 - name: Configure Antigravity in macOS
   ansible.builtin.include_tasks: macos.yml
-  when: ansible_facts['os_family'] == "Darwin"
   tags: macos
 
 - name: Get list of installed Antigravity IDE extensions

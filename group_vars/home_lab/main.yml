@@ -8,6 +8,8 @@
 # Vaultwarden 컨테이너가 이 Mac 에 여는 포트와, tailnet 에 내보내는 HTTPS 포트.
 # 443 에 두면 Bitwarden 앱에 포트 없이 https://<기계 이름>.<tailnet>.ts.net 만 적으면 된다.
 vaultwarden_host_port: 18080
+# Vaultwarden 데이터(컨테이너의 /data). 백업 역할도 같은 곳을 읽어야 하므로 여기 한 번 적는다.
+vaultwarden_data_directory: "{{ shared_data_directory }}/Vaultwarden"
 vaultwarden_tailnet_port: 443
 
 # Vaultwarden 의 DOMAIN(패스키·첨부 파일 링크·메일 링크에 쓰인다). tailnet 이름은

@@ -21,7 +21,7 @@ skip_list:
   #
   # 이 규칙을 따르려고 변수를 몇 번 바꿨는데, 얻는 게 없었다. 이름만 길어지고
   # (sdk_list_output -> android_sdk_list_output) 같은 role 안에서만 쓰이는 변수라
-  # 충돌할 일도 없다. 게다가 become_enabled 와 docker_host_env 는 docker·
-  # homeassistant·vaultwarden 이 같은 이름으로 쓰는 공용 변수라, 접두사를 붙이면
-  # 규칙을 만족시키려다 오히려 공용이라는 사실을 이름에서 지우게 된다.
+  # 충돌할 일도 없다. 게다가 docker_host_env·vaultwarden_data_directory 처럼 여러
+  # 역할이 같은 이름으로 쓰는 공용 변수는, 접두사를 붙이면 공용이라는 사실을 이름에서
+  # 지우게 된다.
   - var-naming[no-role-prefix]

@@ -1,10 +1,4 @@
 ---
-- name: Set OS-specific variables
-  ansible.builtin.set_fact:
-    vaultwarden_data_directory: >-
-      {{ shared_data_directory ~ '/Vaultwarden' if is_macos else '/var/lib/vaultwarden' }}
-  tags: unix
-
 # DOMAIN 은 이 기계의 tailnet 이름으로 만든다(group_vars/home_lab 의 vaultwarden_domain).
 # 그 이름은 tailscale 역할이 읽어 두지만, --tags vaultwarden 처럼 그 역할을 건너뛰면 없다.
 # 그때만 여기서 읽는다(읽기만 한다).
@@ -44,7 +38,7 @@
     path: "{{ vaultwarden_data_directory }}"
     state: directory
     mode: '0755'
-  become: "{{ become_enabled }}"
+  become: false
   tags: unix
 
 # defaults 의 lookup 은 변수가 쓰일 때마다 다시 평가된다. 아래에서 여러 번 쓰이므로
@@ -64,7 +58,7 @@
   community.docker.docker_container_info:
     name: vaultwarden
   register: vaultwarden_container_info
-  become: "{{ become_enabled }}"
+  become: false
   environment:
     DOCKER_HOST: "{{ docker_host_env }}"
   check_mode: false
@@ -112,12 +106,10 @@
     volumes:
       - "{{ vaultwarden_data_directory }}:/data"
     env: "{{ vaultwarden_base_environment | combine(vaultwarden_optional_environment) }}"
-  become: "{{ become_enabled }}" # Apply sudo based on OS for Docker operations
+  # colima 는 사용자 권한으로 돌아 sudo 가 필요 없다.
+  become: false
   environment:
-    # Conditionally set DOCKER_HOST for macOS (Colima).
-    # This environment variable will only be effective on macOS hosts when become_enabled_for_os is true.
-    # On Linux, this variable is generally not needed as Docker client defaults to /var/run/docker.sock.
-    DOCKER_HOST: "{{ docker_host_env }}" # Use 'omit' to not set it on Linux
+    DOCKER_HOST: "{{ docker_host_env }}"
   vars:
     vaultwarden_base_environment:
       ROCKET_PORT: "8080"

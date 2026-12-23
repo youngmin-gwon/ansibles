@@ -1,5 +1,4 @@
 ---
 - name: Configure remote access on macOS
   ansible.builtin.include_tasks: macos.yml
-  when: is_macos
   tags: macos, remote_access

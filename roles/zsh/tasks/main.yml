@@ -1,25 +1,8 @@
 ---
 - name: Ensure zsh on macOS
   ansible.builtin.include_tasks: macos/install.yml
-  when: ansible_facts['system'] == "Darwin"
   tags: macos
 
-- name: Ensure zsh on Debian-based Linux
-  ansible.builtin.include_tasks: debian/install.yml
-  when: ansible_facts['os_family'] == 'Debian'
-  tags: debian
-
-# 셸 설정의 구조:
-#   ~/.zshrc                       이 역할이 혼자 소유한다(force: true). 아래 디렉터리의 파일을
-#                                  이름 순서대로 읽고, 끝으로 ~/.zshrc.local 을 읽는다.
-#   {{ zsh_snippet_directory }}/NN-<역할>.zsh
-#                                  역할마다 자기 파일 하나. 그 역할이 통째로 쓴다.
-#   ~/.zshrc.local                 사람이 손으로 쓰는 곳. Ansible 은 건드리지 않는다.
-#
-# 예전에는 여러 역할이 .zshrc·aliases.zsh·configs.zsh 에 lineinfile·blockinfile 로 줄을 끼워
-# 넣었고, 템플릿은 force: false 라 처음 한 번만 그려졌다. 그래서 (1) 새 Mac 에서는 다른 역할이
-# 먼저 만든 빈 .zshrc 때문에 템플릿이 아예 그려지지 않았고, (2) 역할에서 줄을 빼도 기계에는
-# 남았다. 이제는 역할이 자기 파일을 지우면(state: absent) 기계에서도 사라진다.
 - name: Ensure the zsh snippet directory exists
   ansible.builtin.file:
     path: "{{ zsh_snippet_directory }}"

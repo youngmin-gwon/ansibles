@@ -1,7 +1,5 @@
 ---
-# launchd·open·utmctl 은 macOS 에만 있다. Linux 서버로 옮기면 systemd 유닛으로 따로
-# 만들어야 하고, 그때는 여기에 debian.yml 을 나란히 두면 된다.
+# launchd·open·utmctl 은 macOS 에만 있다.
 - name: Start things at login on macOS
   ansible.builtin.include_tasks: macos.yml
-  when: is_macos
   tags: macos, autostart

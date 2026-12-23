@@ -1,5 +1,6 @@
 ---
-packages_common_packages:
+# Homebrew formula.
+packages_formulae:
   - coreutils
   - curl
   - wget
@@ -21,8 +22,6 @@ packages_common_packages:
   - imagemagick
   # mise 는 여기 두지 않는다. language_manager 역할이 설치하고, 셸 활성화와 asdf 제거까지
   # 한 묶음으로 다룬다 — 설치만 따로 떨어져 있으면 절반만 된 상태가 생긴다.
-
-packages_mac_only_packages:
   - awk
   - starship
   - gitmoji
@@ -39,7 +38,8 @@ packages_mac_only_packages:
   - fop
   - unixodbc
 
-packages_mac_gui_packages:
+# Homebrew cask.
+packages_casks:
   - google-chrome
   - keka
   - openinterminal
@@ -54,11 +54,9 @@ packages_mac_gui_packages:
   - rustdesk
   - claude
 
-packages_mac_gui_app_store_packages:
+# App Store 앱 ID(mas).
+packages_app_store:
   - 899247664 # TestFlight
   - 1450874784 # Transporter
   - 937984704 # Amphetamine
   - 1437138382 # WhatFont
-
-packages_debian_gui_packages:
-  - google-chrome-stable

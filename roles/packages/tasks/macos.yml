@@ -1,13 +1,9 @@
 ---
-- name: Ensure the package manager is installed
-  ansible.builtin.include_role:
-    name: package_manager
-  tags: macos
-
+# Homebrew 는 base 플레이의 package_manager 역할이 먼저 깔아 둔다.
 - name: Install Homebrew packages
   community.general.homebrew:
     state: present
-    name: "{{ packages_common_packages + packages_mac_only_packages }}"
+    name: "{{ packages_formulae }}"
     upgrade_all: false
   become: false
   tags: macos
@@ -15,7 +11,7 @@
 - name: Install Homebrew cask packages
   community.general.homebrew_cask:
     state: present
-    name: "{{ packages_mac_gui_packages }}"
+    name: "{{ packages_casks }}"
     upgrade_all: false
     install_options:
       - adopt
@@ -25,7 +21,7 @@
 - name: Install Homebrew mas packages
   community.general.mas:
     state: present
-    id: "{{ packages_mac_gui_app_store_packages }}"
+    id: "{{ packages_app_store }}"
     upgrade_all: false
   become: false
   tags: macos
