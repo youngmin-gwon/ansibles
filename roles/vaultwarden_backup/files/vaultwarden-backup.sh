@@ -31,8 +31,15 @@ log() {
   printf '%s [vaultwarden-backup] %s\n' "$(/bin/date '+%Y-%m-%d %H:%M:%S')" "$*"
 }
 
+# 실패는 로그에만 두면 아무도 모른다. NOTIFY_COMMAND(roles/notify)가 있으면 휴대폰으로도 알린다.
+notify() {
+  [ -n "${NOTIFY_COMMAND:-}" ] && [ -x "$NOTIFY_COMMAND" ] && "$NOTIFY_COMMAND" "$@"
+  return 0
+}
+
 die() {
   log "failed: $*"
+  notify "Vaultwarden 백업 실패" "$*"
   exit 1
 }
 
@@ -96,6 +103,19 @@ archive="$dest_dir/vaultwarden-$stamp.tar.gz"
 # 다른 이름으로 다 쓴 뒤 옮긴다. 쓰다 끊긴 파일이 백업처럼 보이거나 iCloud 가 반쪽짜리를
 # 올리지 않게.
 /usr/bin/tar -czf "$archive.partial" -C "$staging" . || die "tar failed"
+
+# 복원할 수 있는지 본다. 묶음에서 db.sqlite3 를 다시 꺼내 무결성 검사를 한다. 통과하지
+# 못하면 이 묶음은 백업으로 치지 않는다(.partial 로 남아 다음 실행이 치운다). 오래된 백업을
+# 지우는 아래 단계에도 가지 않으므로, 마지막으로 성공한 백업들이 그대로 남는다.
+verify=$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}/vaultwarden-verify.XXXXXX") || die "mktemp failed"
+if ! /usr/bin/tar -xzf "$archive.partial" -C "$verify" ./db.sqlite3; then
+  /bin/rm -rf "$verify"
+  die "archive $archive.partial cannot be read back"
+fi
+check=$(/usr/bin/sqlite3 "$verify/db.sqlite3" 'PRAGMA integrity_check;' 2>&1)
+/bin/rm -rf "$verify"
+[ "$check" = ok ] || die "archive $archive.partial failed integrity_check: $check"
+
 /bin/mv "$archive.partial" "$archive" || die "could not finalize $archive"
 log "wrote $archive"
 

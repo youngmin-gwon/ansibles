@@ -1,0 +1,17 @@
+---
+# 홈랩 스크립트(백업·자동 업데이트)가 실패하면 Home Assistant 를 거쳐 휴대폰으로 알린다.
+#
+#   스크립트 ──notify.sh──▶ HA webhook ──자동화(ansibles_notify)──▶ notify.notify(휴대폰 앱)
+#                                                             └──▶ HA 화면의 알림
+#
+# 경로(notify_command 등)는 다른 역할도 쓰므로 group_vars/home_lab 에 있다.
+
+# HA 에 만들 자동화의 id. HA 설정 > 자동화에 "Mac mini 알림 (ansibles)" 로 보인다.
+notify_automation_id: ansibles_notify
+
+# 자동화를 만들거나 고칠 때 HA 에 들어가는 방법(SSH 앱). 그 안에서 SUPERVISOR_TOKEN 으로
+# HA API 를 부른다. 토큰은 HA 밖으로 나오지 않는다.
+notify_homeassistant_ssh: "{{ homeassistant_vm_ssh }}"
+
+# 자동화를 새로 만들었을 때 시험 알림을 한 번 보낼지.
+notify_send_test: true

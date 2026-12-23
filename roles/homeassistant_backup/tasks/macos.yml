@@ -124,6 +124,8 @@
         HA_BACKUP_RETENTION: "{{ homeassistant_backup_retention | int }}"
         HA_BACKUP_ATTEMPTS: "{{ homeassistant_backup_attempts | int }}"
         HA_BACKUP_RETRY_DELAY: "{{ homeassistant_backup_retry_delay | int }}"
+        # 실패하면 이것으로 알린다(roles/notify). 없으면 로그에만 남는다.
+        NOTIFY_COMMAND: "{{ notify_command | default('') }}"
       # 로그인(그리고 에이전트를 다시 올릴 때)마다 한 번, 그 뒤로는 매일.
       RunAtLoad: true
       StartCalendarInterval:

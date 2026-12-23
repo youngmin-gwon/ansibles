@@ -1,0 +1,40 @@
+#!/bin/bash
+# Ansible 이 관리한다(roles/notify). 여기를 고치면 다음 실행 때 덮어쓴다.
+#
+# 홈랩 스크립트가 실패를 알리는 곳. Home Assistant 의 webhook 으로 보내면 HA 자동화
+# (roles/notify 가 만든 "ansibles_notify")가 휴대폰 알림과 HA 화면 알림으로 띄운다.
+#
+#   notify.sh "제목" "내용"
+#
+# 알림이 실패해도 부른 쪽을 실패로 만들지 않는다(항상 0 으로 끝난다). 이유는 표준 오류에 남긴다.
+# webhook id 는 비밀번호처럼 다룬다. 명령줄에 두지 않고 파일에서 읽는다.
+set -u
+
+title=${1:-ansibles}
+message=${2:-}
+id_file={{ notify_webhook_id_file | quote }}
+base_url={{ notify_webhook_base_url | quote }}
+
+# JSON 문자열로 쓸 수 있게 역슬래시·따옴표·제어 문자를 바꾼다.
+json_string() {
+  printf '%s' "$1" | /usr/bin/sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/	/\\t/g' |
+    /usr/bin/awk 'BEGIN { ORS = "" } { if (NR > 1) print "\\n"; print }' |
+    /usr/bin/tr -d '\000-\010\013-\037'
+}
+
+if [ ! -r "$id_file" ]; then
+  printf 'notify: %s is missing; not sent: %s: %s\n' "$id_file" "$title" "$message" >&2
+  exit 0
+fi
+id=$(/bin/cat "$id_file")
+
+# URL 에 id 가 들어가므로 curl 설정을 표준 입력이 아니라 파일 기술자로 넘긴다 — 명령줄(ps)에
+# 보이지 않게. 본문은 표준 입력으로.
+payload=$(printf '{"title":"%s","message":"%s"}' "$(json_string "$title")" "$(json_string "$message")")
+if ! printf '%s' "$payload" |
+  /usr/bin/curl -fsS -m 20 --retry 3 --retry-delay 10 \
+    -H 'Content-Type: application/json' --data-binary @- \
+    --config <(printf 'url = "%s%s"\n' "$base_url" "$id") >/dev/null; then
+  printf 'notify: could not reach Home Assistant; not sent: %s: %s\n' "$title" "$message" >&2
+fi
+exit 0

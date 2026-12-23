@@ -156,3 +156,9 @@ legacy_cleanup_casks:
     launchd:
       - org.xquartz.privileged_startx
       - org.xquartz.startx
+
+# 실패 알림(roles/notify). 스크립트가 notify_command 를 부르면 HA 를 거쳐 휴대폰으로 간다.
+notify_directory: "{{ home_path }}/Library/Application Support/notify"
+notify_command: "{{ notify_directory }}/notify.sh"
+notify_webhook_id_file: "{{ notify_directory }}/ha-webhook-id"
+notify_webhook_base_url: "http://{{ homeassistant_host }}:{{ homeassistant_port }}/api/webhook/"

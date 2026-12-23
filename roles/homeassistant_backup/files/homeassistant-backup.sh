@@ -32,8 +32,15 @@ log() {
   printf '%s [homeassistant-backup] %s\n' "$(/bin/date '+%Y-%m-%d %H:%M:%S')" "$*"
 }
 
+# 실패는 로그에만 두면 아무도 모른다. NOTIFY_COMMAND(roles/notify)가 있으면 휴대폰으로도 알린다.
+notify() {
+  [ -n "${NOTIFY_COMMAND:-}" ] && [ -x "$NOTIFY_COMMAND" ] && "$NOTIFY_COMMAND" "$@"
+  return 0
+}
+
 die() {
   log "failed: $*"
+  notify "Home Assistant 백업 실패" "$*"
   exit 1
 }
 
@@ -103,6 +110,14 @@ while IFS='	' read -r path size mtime; do
     failed=$((failed + 1))
     continue
   fi
+  # HA 백업은 tar 묶음이다. 끝까지 읽히는지 본다(크기는 맞아도 내용이 깨졌을 수 있다).
+  # 실패하면 지운다 — 받은 것이 없으니 다음 실행이 다시 받는다.
+  if ! /usr/bin/tar -tf "$target.partial" >/dev/null 2>&1; then
+    log "$name is not a readable tar archive"
+    /bin/rm -f "$target.partial"
+    failed=$((failed + 1))
+    continue
+  fi
   /usr/bin/touch -t "$stamp" "$target.partial"
   /bin/mv "$target.partial" "$target"
   fetched=$((fetched + 1))
@@ -124,4 +139,7 @@ for f in $(/bin/ls -t -- *.tar 2>/dev/null); do
 done
 
 log "done: fetched $fetched, removed $removed, kept $((count - removed)), failed $failed"
-[ "$failed" -eq 0 ] || exit 1
+if [ "$failed" -ne 0 ]; then
+  notify "Home Assistant 백업 실패" "$failed 개를 받지 못했습니다. 로그: ~/Library/Logs/homeassistant-backup"
+  exit 1
+fi

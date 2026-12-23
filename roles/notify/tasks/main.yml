@@ -1,0 +1,152 @@
+---
+- name: Ensure the notify directory exists
+  ansible.builtin.file:
+    path: "{{ notify_directory }}"
+    state: directory
+    mode: "0700"
+  become: false
+  tags: always
+
+# webhook id 는 HA 로 들어오는 문을 여는 값이다. 저장소에 두지 않고 이 기계에서 한 번 만들어
+# 둔다(0600). 이미 있으면 그대로 쓴다.
+- name: Look for the webhook id
+  ansible.builtin.stat:
+    path: "{{ notify_webhook_id_file }}"
+  register: notify_id_file
+  become: false
+  tags: always
+
+- name: Create the webhook id
+  ansible.builtin.copy:
+    dest: "{{ notify_webhook_id_file }}"
+    content: "{{ lookup('ansible.builtin.password', '/dev/null', length=40, chars=['ascii_letters', 'digits']) }}"
+    mode: "0600"
+  when: not notify_id_file.stat.exists
+  no_log: true
+  become: false
+  tags: always
+
+- name: Install the notify script
+  ansible.builtin.template:
+    src: notify.sh.j2
+    dest: "{{ notify_command }}"
+    mode: "0700"
+  become: false
+  tags: always
+
+# --check 에서는 id 파일이 아직 없을 수 있다. 그러면 HA 에 넣을 자동화를 만들 수 없다.
+- name: Stop the check run before the webhook id exists
+  when:
+    - ansible_check_mode
+    - not notify_id_file.stat.exists
+  tags: always
+  block:
+    - name: Say what a real run would do next
+      ansible.builtin.debug:
+        msg: 실제 실행은 webhook id 를 만들고 HA 에 알림 자동화({{ notify_automation_id }})를 넣습니다.
+      tags: always
+
+    - name: End the notify role for this check run
+      ansible.builtin.meta: end_role
+      tags: always
+
+- name: Read the webhook id
+  ansible.builtin.slurp:
+    src: "{{ notify_webhook_id_file }}"
+  register: notify_id
+  no_log: true
+  become: false
+  tags: always
+
+# 자동화의 내용. HA 의 템플릿({{ trigger.json.title }})은 Ansible 이 풀지 않도록 !unsafe 로 둔다.
+- name: Describe the notify automation
+  ansible.builtin.set_fact:
+    notify_automation:
+      id: "{{ notify_automation_id }}"
+      alias: Mac mini 알림 (ansibles)
+      description: >-
+        Ansible 이 관리한다(roles/notify). 여기를 고치면 다음 실행 때 되돌린다. Mac mini 의
+        스크립트가 실패하면 webhook 으로 부른다.
+      mode: queued
+      triggers:
+        - trigger: webhook
+          webhook_id: "{{ notify_id.content | b64decode | trim }}"
+          allowed_methods: [POST]
+          local_only: true
+      conditions: []
+      actions:
+        # 휴대폰 앱이 없어 실패해도 아래 HA 화면 알림은 남긴다.
+        - action: notify.notify
+          continue_on_error: true
+          data:
+            title: !unsafe "{{ trigger.json.title }}"
+            message: !unsafe "{{ trigger.json.message }}"
+        - action: persistent_notification.create
+          data:
+            title: !unsafe "{{ trigger.json.title }}"
+            message: !unsafe "{{ trigger.json.message }}"
+  no_log: true
+  tags: always
+
+# HA 안(SSH 앱)에서 HA API 를 부른다. SUPERVISOR_TOKEN 은 그 안에서만 읽고, 명령줄에도
+# 두지 않는다(curl 의 헤더를 파일 기술자로 넘긴다). 읽기만 하므로 --check 에서도 돈다.
+- name: Read the notify automation in Home Assistant
+  ansible.builtin.command:
+    argv: >-
+      {{ notify_homeassistant_ssh + [
+           'curl -sS -H @<(printf "Authorization: Bearer %s\n" "$(cat /run/s6/container_environment/SUPERVISOR_TOKEN)")'
+           ~ ' http://supervisor/core/api/config/automation/config/' ~ notify_automation_id
+         ] }}
+  register: notify_current
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  no_log: true
+  become: false
+  tags: always
+
+- name: Warn that Home Assistant could not be reached
+  ansible.builtin.debug:
+    msg: >-
+      Home Assistant 에 SSH 로 들어가지 못해 알림 자동화를 확인하지 못했습니다
+      (종료 코드 {{ notify_current.rc }}). HA 가 켜진 뒤 다시 실행하면 맞춥니다.
+  when: notify_current.rc != 0
+  tags: always
+
+- name: Work out whether the automation differs
+  ansible.builtin.set_fact:
+    notify_automation_differs: >-
+      {{ notify_current.rc == 0
+         and (notify_current.stdout | from_json if notify_current.stdout is match('\s*\{') else {}) != notify_automation }}
+  no_log: true
+  tags: always
+
+- name: Write the notify automation to Home Assistant
+  ansible.builtin.command:
+    argv: >-
+      {{ notify_homeassistant_ssh + [
+           'curl -fsS -X POST -H "Content-Type: application/json" --data-binary @-'
+           ~ ' -H @<(printf "Authorization: Bearer %s\n" "$(cat /run/s6/container_environment/SUPERVISOR_TOKEN)")'
+           ~ ' http://supervisor/core/api/config/automation/config/' ~ notify_automation_id
+         ] }}
+    stdin: "{{ notify_automation | to_json }}"
+  when: notify_automation_differs | bool
+  changed_when: true
+  no_log: true
+  become: false
+  tags: always
+
+# 처음 만들었을 때 한 번, 정말 휴대폰까지 가는지 본다.
+- name: Send a test notification
+  ansible.builtin.command:
+    argv:
+      - "{{ notify_command }}"
+      - 알림 설정 완료
+      - Mac mini 의 백업·업데이트가 실패하면 여기로 알립니다.
+  when:
+    - notify_send_test | bool
+    - notify_automation_differs | bool
+    - notify_current.stdout is not search('"triggers"')
+  changed_when: true
+  become: false
+  tags: always

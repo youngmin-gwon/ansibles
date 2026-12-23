@@ -1,0 +1,24 @@
+---
+argument_specs:
+  main:
+    short_description: Send home-lab failures to the phone through a Home Assistant webhook
+    options:
+      notify_directory:
+        type: str
+        required: true
+      notify_command:
+        type: str
+        required: true
+      notify_webhook_id_file:
+        type: str
+        required: true
+      notify_webhook_base_url:
+        type: str
+        required: true
+      notify_automation_id:
+        type: str
+      notify_homeassistant_ssh:
+        type: list
+        elements: str
+      notify_send_test:
+        type: bool
