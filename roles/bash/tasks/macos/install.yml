@@ -16,11 +16,14 @@
   become: true
   tags: macos
 
+# chsh 는 같은 셸이어도 매번 다시 쓰고 무엇이 바뀌었는지 알려 주지 않는다. user 모듈은
+# macOS 에서 dscl 로 지금 셸을 읽고 다를 때만 바꾼다. 디렉터리 서비스를 고치므로 root 로.
 - name: Change default shell to bash
-  ansible.builtin.shell: chsh -s /opt/homebrew/bin/bash $(whoami)
+  ansible.builtin.user:
+    name: "{{ ansible_facts['user_id'] }}"
+    shell: /opt/homebrew/bin/bash
   become: true
-  changed_when: false
-  tags: macos
+  tags: macos, privileged
 
 - name: Ensure .bashrc exists
   ansible.builtin.file:

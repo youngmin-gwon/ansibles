@@ -1,8 +1,19 @@
 ---
-- name: Check whether the repository is already a git checkout
-  ansible.builtin.stat:
-    path: "{{ repository_path }}/.git"
-  register: repository_git_dir
+# .git 이 있는지만 보면, 지난 실행이 git init 직후(fetch 전에) 실패했을 때 .git 만 남아
+# 영영 이력을 붙이지 않는다. 커밋을 가리키는 HEAD 가 있는지를 본다.
+#
+# GIT_CEILING_DIRECTORIES 는 위쪽 디렉터리의 저장소(예: 홈 디렉터리 전체를 담는 도트파일
+# 저장소)를 이 저장소로 착각하지 않게 막는다. 읽기만 하므로 --check 에서도 돈다.
+- name: Check whether the repository has a commit checked out
+  ansible.builtin.command: git rev-parse --verify --quiet HEAD  # noqa: command-instead-of-module
+  args:
+    chdir: "{{ repository_path }}"
+  environment:
+    GIT_CEILING_DIRECTORIES: "{{ repository_path | dirname }}"
+  register: repository_head
+  changed_when: false
+  failed_when: false
+  check_mode: false
   become: false
   tags: unix
 
@@ -10,19 +21,25 @@
 # 이력만 붙인다. --mixed 는 작업 트리를 건드리지 않으므로, 받은 뒤 고친 파일이 있어도
 # 지워지지 않고 변경으로 보일 뿐이다(--hard 를 쓰지 않는 이유).
 # git 모듈의 clone 은 비어 있지 않은 디렉터리에 쓰지 못해 명령으로 한다.
+#
+# 중간에 실패한 뒤 다시 돌아도 되게 짠다. git init 은 이미 있는 저장소에 다시 해도 안전하고,
+# origin 이 이미 있으면 add 대신 주소만 맞춘다.
 - name: Turn the downloaded tarball into a git checkout
   ansible.builtin.shell: |
     set -eu
     git init --quiet --initial-branch={{ repository_branch | quote }}
-    git remote add origin {{ repository_fetch_url | quote }}
+    git remote add origin {{ repository_fetch_url | quote }} 2>/dev/null \
+      || git remote set-url origin {{ repository_fetch_url | quote }}
     git fetch --quiet origin {{ repository_branch | quote }}
     git reset --quiet --mixed origin/{{ repository_branch | quote }}
     git branch --quiet --set-upstream-to=origin/{{ repository_branch | quote }}
   args:
     chdir: "{{ repository_path }}"
-    creates: "{{ repository_path }}/.git"
+  environment:
+    GIT_CEILING_DIRECTORIES: "{{ repository_path | dirname }}"
   become: false
-  when: not repository_git_dir.stat.exists
+  when: repository_head.rc != 0
+  changed_when: true
   tags: unix
 
 - name: Read the origin URL

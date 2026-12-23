@@ -6,23 +6,6 @@
   become: false
   tags: macos
 
-- name: Ensure .zshrc exists
-  ansible.builtin.file:
-    path: "{{ home_path }}/.zshrc"
-    state: touch
-    mode: "0644"
-  tags: unix
-
-- name: Ensure .zshrc includes Homebrew path for Apple Silicon-based machine
-  ansible.builtin.blockinfile:
-    path: "{{ home_path }}/.zshrc"
-    block: "export PATH=/opt/homebrew/bin:$PATH"
-    state: present
-    insertafter: "^{{ custom_config_start_delimiter }}"
-    mode: "0644"
-    marker: "# --- {mark} Homebrew ---"
-  become: false
-  notify: Reload shell
-  when:
-    - ansible_facts['os_family'] == "Darwin"
-  tags: macos
+# .zshrc 를 만들고 Homebrew PATH 블록을 넣는 일은 tasks/main.yml 이 한다. 여기 있던
+# file state:touch 는 파일이 있어도 mtime 을 바꿔 매 실행 changed 로 보고했고, 같은 블록을
+# 두 번 넣는 태스크는 .zshrc 가 아직 없을 때(main.yml 이 만들기 전) 실패할 수 있었다.
