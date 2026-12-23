@@ -1,0 +1,31 @@
+---
+# UTM 과 그 안의 VM 설정을 맞춘다. VM 자체(디스크·설치)는 만들지 않는다 — 새로 만든 뒤
+# 이름만 여기에 적으면 된다. VM 이 아직 없으면 알리고 넘어간다.
+#
+# 바꾸는 것은 UTM 의 AppleScript API(update configuration)로 한다. 설정 파일을 직접 고치지
+# 않으므로 UTM 버전이 바뀌어도 형식을 따라갈 필요가 없다.
+
+# 창을 다 닫으면 UTM 을 끝낼지. headless VM 은 창이 없으므로 false 여야 한다. true 면 마지막
+# 창이 닫힐 때 UTM 이 끝나면서 VM 도 같이 꺼질 수 있다.
+utm_auto_terminate: false
+
+# 맞출 VM 들.
+#   name      UTM 에 보이는 VM 이름.
+#   headless  true 면 화면 장치를 모두 지운다. 화면이 없으면 VM 창이 뜨지 않는다.
+#   serial    true 면 pty 시리얼 포트를 하나 둔다. 네트워크가 끊겼을 때 콘솔로 들어갈 길이다.
+#             (UTM 의 기본 시리얼인 Built-in Terminal 은 창을 띄우므로 쓰지 않는다.)
+#   shutdown_command  (선택) 설정을 바꾸려고 VM 을 끌 때 Mac 에서 실행할 명령(argv 목록).
+#             없으면 UTM 의 전원 끄기 요청(ACPI)을 보낸다. 게스트가 그 요청을 무시하면
+#             (HAOS 가 그렇다) 게스트 안에서 끄는 명령을 적는다.
+#   usb       VM 에 붙일 USB 장치 "VID:PID" 목록(utmctl usb list). 실행 때 붙인다.
+#             재부팅 뒤 다시 붙이는 것은 autostart 의 utm_vm 항목(같은 usb 키)이 한다.
+utm_vms: []
+
+# 설정을 바꿔야 하는데 VM 이 켜져 있을 때. true 면 게스트에 전원 끄기를 요청해 꺼질 때까지
+# 기다렸다가 바꾸고 다시 켠다(설정이 이미 맞으면 끄지 않는다). false 면 알리기만 한다.
+utm_restart_to_apply: true
+
+# 전원 끄기 요청 뒤 꺼질 때까지 기다리는 시간(초). 지나면 강제로 끄지 않고 멈춘다.
+utm_stop_timeout: 180
+
+utm_utmctl_path: /Applications/UTM.app/Contents/MacOS/utmctl

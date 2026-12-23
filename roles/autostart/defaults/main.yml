@@ -34,6 +34,9 @@
 #
 # kind: utm_vm
 #   vm        UTM 에 보이는 VM 이름(또는 UUID).
+#   usb       (선택) VM 이 떠 있을 때마다 붙일 USB 장치. "VID:PID" 목록(utmctl usb list).
+#             UTM 은 VM 을 켤 때 붙여 두었던 장치를 다시 붙이지 않는다. interval 을 함께
+#             주면 동글을 뺐다 꽂아도 다음 확인 때 다시 붙는다.
 #
 # kind: command
 #   command   실행할 명령과 인자 목록. PATH(autostart_command_path)에서 찾는다.

@@ -171,6 +171,7 @@ bar_token: "{{ lookup('secret', 'bar_token', required=true) }}"       # 없으�
 | `docker` · `vaultwarden` | colima 와 Vaultwarden 컨테이너 |
 | `vaultwarden_backup` | Vaultwarden 데이터를 매일 04:30 과 로그인 때 iCloud Drive 의 `Backups/Vaultwarden` 에 백업(최근 30개) |
 | `autostart` | 로그인 때 colima·Home Assistant VM·BlueBubbles 를 켜고, 5분마다 살아 있는지 봅니다 |
+| `utm` | Home Assistant VM 을 화면 없이(창 없이) 돌리고 시리얼 콘솔(pty)을 두며, Zigbee 동글 같은 USB 장치(`homeassistant_vm_usb_devices`)를 VM 에 붙입니다. 창을 다 닫아도 UTM 이 끝나지 않게 합니다. 설정을 바꿀 게 있으면 HA 를 SSH 로 정상 종료(`ha host shutdown`) → 변경 → 다시 시작합니다(이미 맞으면 건드리지 않음). 재부팅 뒤 USB 를 다시 붙이는 것은 `autostart` 가 5분마다 합니다. 블루투스는 Mac 내장 칩(PCIe)이라 VM 에 넘길 수 없습니다 — ESPHome Bluetooth Proxy 나 USB 블루투스 동글을 씁니다 |
 | `homeassistant_backup` | HA 가 만든 백업을 매일 06:00 과 로그인 때 SSH 로 받아 iCloud Drive 의 `Backups/HomeAssistant` 에 둡니다(최근 14개) |
 
 `power`, sshd 켜고 끄기, cask 지우기는 관리자 권한이 필요합니다(`privileged` 태그, `-K`).
@@ -199,6 +200,18 @@ HA 설정 중 코드로 옮길 수 있는 것은 아주 적고(자동화 몇 개
    `sftp` 는 `false` 로 둡니다(켜면 root 로만 접속됩니다).
 3. 복원: UTM 에 HAOS 를 새로 설치하고, 첫 화면의 "백업에서 복원"에서 iCloud Drive 의 `.tar` 를 올리고
    암호화 키를 넣습니다.
+
+HA VM 콘솔 (네트워크가 끊겼을 때)
+
+VM 은 화면 없이 돌고 시리얼 포트 하나만 pty 로 열려 있습니다. 장치 경로는 VM 을 켤 때마다 바뀝니다.
+
+```sh
+osascript roles/utm/files/utm.applescript state Homeassistant   # pty_addresses=/dev/ttysNNN
+screen /dev/ttysNNN    # 나가기: Ctrl-A 후 K
+```
+
+화면이 다시 필요하면 UTM 에서 Display 를 더하고 `group_vars/home_lab/main.yml` 의 `headless` 를
+`false` 로 바꿉니다(그대로 두면 다음 실행이 다시 지웁니다).
 
 로그: `~/Library/Logs/vaultwarden-backup/`, `~/Library/Logs/homeassistant-backup/`, `~/Library/Logs/autostart/`
 

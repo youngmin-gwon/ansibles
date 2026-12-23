@@ -1,0 +1,132 @@
+---
+- name: Read the VM | {{ utm_vm.name }}
+  ansible.builtin.command:
+    argv: [osascript, "{{ role_path }}/files/utm.applescript", state, "{{ utm_vm.name }}"]
+  register: utm_vm_read
+  changed_when: false
+  check_mode: false
+  timeout: 60
+  become: false
+  tags: macos, utm
+
+- name: Remember the VM state | {{ utm_vm.name }}
+  ansible.builtin.set_fact:
+    utm_vm_state: >-
+      {{ {} if utm_vm_read.stdout | trim == 'missing'
+         else dict(utm_vm_read.stdout_lines | map('regex_findall', '^([^=]+)=(.*)$') | map('first')) }}
+  tags: macos, utm
+
+- name: Report a VM that does not exist yet | {{ utm_vm.name }}
+  ansible.builtin.debug:
+    msg: >-
+      UTM 에 {{ utm_vm.name }} VM 이 없어 설정을 건너뜁니다. UTM 에서 VM 을 만들거나 가져온 뒤
+      다시 실행하면 맞춥니다.
+  when: utm_vm_state | length == 0
+  tags: macos, utm
+
+- name: Bring the VM in line | {{ utm_vm.name }}
+  when:
+    - utm_vm_state | length > 0
+    - (utm_vm.headless | default(false) and utm_vm_state.displays | int > 0)
+      or (utm_vm.serial | default(false) and utm_vm_state.pty_serials | int == 0)
+  tags: macos, utm
+  block:
+    - name: Report that the VM must stop to change | {{ utm_vm.name }}
+      ansible.builtin.debug:
+        msg: >-
+          {{ utm_vm.name }} 의 설정을 바꾸려면 VM 을 꺼야 합니다. utm_restart_to_apply 가 false
+          라 건너뜁니다. VM 을 끈 뒤 다시 실행하세요.
+      when:
+        - utm_vm_state.status != 'stopped'
+        - not utm_restart_to_apply
+
+    - name: Apply the settings | {{ utm_vm.name }}
+      when: utm_vm_state.status == 'stopped' or utm_restart_to_apply
+      block:
+        # 게스트가 스스로 정리하고 꺼지게 한다. 강제로 끄지 않는다(HA 의 DB 가 깨질 수 있다).
+        # shutdown_command 가 있으면 그것을, 없으면 UTM 의 전원 끄기 요청(ACPI)을 쓴다.
+        # HAOS 는 ACPI 요청을 무시하므로 HA 쪽은 shutdown_command 로 끈다.
+        - name: Ask the guest to shut down | {{ utm_vm.name }}
+          ansible.builtin.command:
+            argv: >-
+              {{ utm_vm.shutdown_command
+                 if utm_vm.shutdown_command | default([]) | length > 0
+                 else ['osascript', role_path ~ '/files/utm.applescript', 'stop', utm_vm.name] }}
+          register: utm_vm_shutdown
+          when: utm_vm_state.status != 'stopped'
+          changed_when: true
+          # ssh 로 끄면 꺼지는 도중 연결이 끊겨 255 로 끝날 수 있다. 꺼졌는지는 다음 태스크가 본다.
+          failed_when: utm_vm_shutdown.rc not in [0, 255]
+          timeout: 120
+          become: false
+
+        - name: Wait for the VM to stop | {{ utm_vm.name }}
+          ansible.builtin.command:
+            argv: [osascript, "{{ role_path }}/files/utm.applescript", state, "{{ utm_vm.name }}"]
+          register: utm_vm_stopping
+          until: utm_vm_stopping.stdout_lines | select('equalto', 'status=stopped') | list | length > 0
+          retries: "{{ (utm_stop_timeout / 5) | round(0, 'ceil') | int }}"
+          delay: 5
+          # --check 에서는 끄기 요청을 보내지 않으므로 기다리면 끝나지 않는다.
+          when:
+            - utm_vm_state.status != 'stopped'
+            - not ansible_check_mode
+          changed_when: false
+          timeout: 60
+          become: false
+
+        - name: Change the VM settings | {{ utm_vm.name }}
+          ansible.builtin.command:
+            argv:
+              - osascript
+              - "{{ role_path }}/files/utm.applescript"
+              - apply
+              - "{{ utm_vm.name }}"
+              - "{{ '1' if utm_vm.headless | default(false) else '0' }}"
+              - "{{ '1' if utm_vm.serial | default(false) else '0' }}"
+          changed_when: true
+          timeout: 60
+          become: false
+
+        # 켜져 있던 VM 만 다시 켠다. --hide 는 UTM 본체 창을 숨긴다.
+        - name: Start the VM again | {{ utm_vm.name }}
+          ansible.builtin.command:
+            argv: ["{{ utm_utmctl_path }}", start, --hide, "{{ utm_vm.name }}"]
+          when: utm_vm_state.status != 'stopped'
+          changed_when: true
+          timeout: 120
+          become: false
+
+        # starting 일 때는 USB 를 붙일 수 없다.
+        - name: Wait for the VM to start | {{ utm_vm.name }}
+          ansible.builtin.command:
+            argv: [osascript, "{{ role_path }}/files/utm.applescript", state, "{{ utm_vm.name }}"]
+          register: utm_vm_starting
+          until: utm_vm_starting.stdout_lines | select('equalto', 'status=started') | list | length > 0
+          retries: 24
+          delay: 5
+          when:
+            - utm_vm_state.status != 'stopped'
+            - not ansible_check_mode
+          changed_when: false
+          timeout: 60
+          become: false
+
+# 이미 붙어 있으면 utmctl 이 "already connected" 를 내고 아무것도 바꾸지 않는다.
+- name: Connect USB devices | {{ utm_vm.name }}
+  ansible.builtin.command:
+    argv: ["{{ utm_utmctl_path }}", usb, connect, "{{ utm_vm.name }}", "{{ item }}"]
+  loop: "{{ utm_vm.usb | default([]) }}"
+  register: utm_usb_connect
+  # 꺼져 있던 VM 은 켜지 않으므로 붙일 수 없다. 켜질 때 autostart 가 붙인다.
+  when:
+    - utm_vm_state | length > 0
+    - utm_vm_state.status != 'stopped'
+  changed_when: "'already connected' not in (utm_usb_connect.stdout ~ utm_usb_connect.stderr)"
+  failed_when: >-
+    utm_usb_connect.rc != 0
+    or ('already connected' not in (utm_usb_connect.stdout ~ utm_usb_connect.stderr)
+        and (utm_usb_connect.stdout ~ utm_usb_connect.stderr) | trim | length > 0)
+  timeout: 60
+  become: false
+  tags: macos, utm

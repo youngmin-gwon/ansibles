@@ -4,7 +4,7 @@
 # 로그인 때(그리고 interval 이 있으면 주기적으로) launchd 가 부른다.
 #
 #   autostart.sh app <앱 이름> [프로세스 이름]
-#   autostart.sh utm_vm <VM 이름 또는 UUID>
+#   autostart.sh utm_vm <VM 이름 또는 UUID>   (AUTOSTART_USB: 붙일 USB 장치 VID:PID, 공백으로 구분)
 #   autostart.sh command <명령> [인자...]
 #
 # 이미 켜져 있으면 아무것도 하지 않고 조용히 끝난다. 그래서 몇 번을 불러도 안전하다.
@@ -95,6 +95,22 @@ start_app() {
   return 1
 }
 
+# VM 에 USB 장치를 붙인다. UTM 은 VM 을 켤 때 장치를 다시 붙이지 않으므로(재부팅·VM 재시작
+# 뒤에는 Mac 쪽에 남는다) VM 이 떠 있을 때마다 확인한다. 이미 붙어 있으면 utmctl 이
+# "already connected" 를 내고 아무것도 바꾸지 않는다 — 장치가 끊겼다 붙지 않는다.
+# 장치가 Mac 에 꽂혀 있지 않으면 로그만 남기고 넘어간다.
+connect_usb_devices() {
+  local vm=$1 device output
+  for device in ${AUTOSTART_USB:-}; do
+    output=$(with_timeout "$command_timeout" "$utmctl" usb connect "$vm" "$device" 2>&1)
+    case "$output" in
+      *"already connected"*) ;;
+      "") log "connected USB $device to $vm" ;;
+      *) log "could not connect USB $device to $vm: $output" ;;
+    esac
+  done
+}
+
 # UTM 4.5.1 부터 utm://start 같은 URL 동작이 없어졌다(웹 페이지가 VM 을 몰래 켤 수
 # 있어서). 남은 길은 AppleScript 와 그것을 감싼 utmctl 뿐이다. 둘 다 Apple Event 라
 # 처음 한 번 "자동화" 권한을 허락해야 한다. 허락 전에는 status 가 시간 초과로 끝나고
@@ -111,9 +127,14 @@ start_utm_vm() {
 
     status=$(with_timeout "$command_timeout" "$utmctl" status "$vm" 2>&1)
     case "$status" in
-      started | starting | resuming)
+      started | resuming)
         [ "$attempt" -gt 1 ] && log "$vm is $status"
+        connect_usb_devices "$vm"
         return 0
+        ;;
+      starting)
+        # 아직 QEMU 가 다 뜨지 않아 USB 를 붙일 수 없다. 다음 시도에서 started 를 본다.
+        log "$vm is starting; waiting (attempt $attempt/$attempts)"
         ;;
       stopped | paused)
         # paused 에서 start 는 이어서 돌리기(resume)다. --hide 는 UTM 창을 숨긴다.

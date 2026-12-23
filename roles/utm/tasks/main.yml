@@ -1,0 +1,6 @@
+---
+# UTM 과 AppleScript 는 macOS 에만 있다.
+- name: Configure UTM on macOS
+  ansible.builtin.include_tasks: macos.yml
+  when: is_macos
+  tags: macos, utm

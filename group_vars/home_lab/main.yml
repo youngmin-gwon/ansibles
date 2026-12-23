@@ -21,6 +21,35 @@ vaultwarden_domain: >-
 
 # UTM 의 Home Assistant OS VM. mDNS 이름으로 찾으므로 VM 의 IP 가 바뀌어도 된다.
 homeassistant_vm_name: Homeassistant
+
+# HAOS 는 웹 UI·SSH 로만 다루므로 화면이 필요 없다. 창 없이 돌리고, 네트워크가 끊겼을 때
+# 들어갈 시리얼 콘솔(pty)만 둔다. 키 설명은 roles/utm/defaults/main.yml.
+utm_vms:
+  - name: "{{ homeassistant_vm_name }}"
+    headless: true
+    serial: true
+    usb: "{{ homeassistant_vm_usb_devices }}"
+    # HAOS 는 UTM 의 ACPI 전원 끄기 요청을 무시한다. HA 의 SSH 앱(homeassistant_backup 이
+    # 쓰는 키)으로 들어가 Supervisor 에 종료를 시킨다 — 앱과 Core 를 정리한 뒤 OS 가 꺼진다.
+    # SSH 앱의 권한(manager)으로 /host/shutdown 을 부를 수 있다. 토큰은 HA 안에서만 읽는다.
+    shutdown_command:
+      - ssh
+      - -i
+      - "{{ home_path }}/.ssh/homeassistant_ed25519"
+      - -o
+      - IdentitiesOnly=yes
+      - -o
+      - BatchMode=yes
+      - -o
+      - ConnectTimeout=10
+      - "hassio@{{ homeassistant_host }}"
+      - SUPERVISOR_TOKEN=$(cat /run/s6/container_environment/SUPERVISOR_TOKEN) ha host shutdown
+
+# HA VM 에 넘길 USB 장치("VID:PID", `utmctl usb list`). VM 이 켜질 때마다 autostart 가
+# 붙이고, utm 역할도 실행 때 붙인다.
+homeassistant_vm_usb_devices:
+  # Sonoff Zigbee 3.0 USB Dongle Plus V2 (ZHA 용)
+  - "10C4:EA60"
 homeassistant_host: homeassistant.local
 homeassistant_port: 8123
 homeassistant_tailnet_port: 18123
@@ -58,6 +87,9 @@ autostart_items:
     kind: utm_vm
     cask: utm
     vm: "{{ homeassistant_vm_name }}"
+    usb: "{{ homeassistant_vm_usb_devices }}"
+    # VM 이 죽었거나 동글을 뺐다 꽂았을 때 5분 안에 되살린다.
+    interval: 300
 
   # BlueBubbles 는 앱 설정의 "Launch Agent" 자동 시작으로 com.bluebubbles.server 를
   # 깔아 두지만, 그 에이전트는 재부팅 뒤 앱을 살려 두지 못한다. disable_gpu 설정이

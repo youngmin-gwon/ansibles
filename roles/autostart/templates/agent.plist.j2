@@ -35,6 +35,10 @@
         <string>{{ autostart_command_timeout }}</string>
         <key>AUTOSTART_UTMCTL</key>
         <string>{{ autostart_utmctl_path }}</string>
+{% if autostart_item.kind == 'utm_vm' and autostart_item.usb | default([]) | length > 0 %}
+        <key>AUTOSTART_USB</key>
+        <string>{{ autostart_item.usb | join(' ') | e }}</string>
+{% endif %}
 {% if autostart_item.kind == 'command' %}
         <!-- launchd 의 기본 PATH 에는 /opt/homebrew/bin 이 없다. -->
         <key>PATH</key>

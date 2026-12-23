@@ -30,6 +30,10 @@ argument_specs:
             type: str
           vm:
             type: str
+          usb:
+            type: list
+            elements: str
+            default: []
           command:
             type: list
             elements: str

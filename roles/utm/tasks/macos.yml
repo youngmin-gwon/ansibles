@@ -1,0 +1,62 @@
+---
+# osascript 가 UTM 에 말을 걸면 UTM 이 떠 있지 않을 때 창과 함께 앞으로 띄운다. 뒤에서
+# 먼저 띄워 둔다. 이미 떠 있으면 아무것도 하지 않는다.
+- name: Start UTM in the background
+  ansible.builtin.command: /usr/bin/open -g -a UTM
+  changed_when: false
+  check_mode: false
+  become: false
+  tags: macos, utm
+
+# VM 이름 없이 state 를 부르면 "missing" 만 돌아온다. 권한이 있는지 보려는 것이다.
+# 처음 한 번은 macOS 가 "UTM 을 제어하도록 허용" 창을 띄우고 osascript 가 그 답을 기다린다.
+# 끊지 않으면 플레이북이 조용히 멈춰 있게 된다.
+- name: Read the UTM settings
+  ansible.builtin.command:
+    argv: [osascript, "{{ role_path }}/files/utm.applescript", state, ""]
+  register: utm_app_state
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  timeout: 60
+  become: false
+  tags: macos, utm
+
+- name: Require permission to control UTM
+  ansible.builtin.assert:
+    that:
+      - utm_app_state.rc | default(1) == 0
+    fail_msg: >-
+      UTM 을 AppleScript 로 다루지 못했습니다({{ utm_app_state.stderr | default(utm_app_state.msg | default('')) | trim }}).
+      macOS 가 "UTM 을 제어하도록 허용" 을 묻는 창이 떠 있다면 허용하고, 거절했다면 시스템 설정 >
+      개인정보 보호 및 보안 > 자동화 에서 이 터미널 앱의 UTM 항목을 켠 뒤 다시 실행하세요.
+    quiet: true
+  tags: macos, utm
+
+# 이름이 빈 VM 은 없으므로 state 는 "missing" 만 돌려준다. 앱 설정은 VM 마다 읽는다.
+- name: Configure each VM
+  ansible.builtin.include_tasks: vm.yml
+  loop: "{{ utm_vms }}"
+  loop_control:
+    loop_var: utm_vm
+    label: "{{ utm_vm.name }}"
+  tags: macos, utm
+
+- name: Read whether UTM quits after its last window closes
+  ansible.builtin.command:
+    argv: [osascript, -e, 'tell application "UTM" to return auto terminate as text']
+  register: utm_auto_terminate_state
+  changed_when: false
+  check_mode: false
+  timeout: 60
+  become: false
+  tags: macos, utm
+
+- name: Set whether UTM quits after its last window closes
+  ansible.builtin.command:
+    argv: [osascript, "{{ role_path }}/files/utm.applescript", auto-terminate, "{{ utm_auto_terminate | string | lower }}"]
+  when: utm_auto_terminate_state.stdout | trim != (utm_auto_terminate | string | lower)
+  changed_when: true
+  timeout: 60
+  become: false
+  tags: macos, utm
