@@ -1,5 +1,32 @@
 ---
 # Homebrew 는 base 플레이의 package_manager 역할이 먼저 깔아 둔다.
+
+# Homebrew 는 공식이 아닌 tap(사용자/저장소)의 formula 를 믿겠다고 한 뒤에만 불러온다.
+# 예전에는 HOMEBREW_NO_REQUIRE_TAP_TRUST 로 확인 자체를 껐는데, Homebrew 가 그 변수를
+# 없애면서 경고를 내고 homebrew 모듈이 그 경고에 실패했다. 이제는 목록에 실제로 있는
+# tap 만 골라 믿는다(brew trust). 읽기는 --check 에서도 돈다.
+- name: Read the taps Homebrew trusts
+  ansible.builtin.command:
+    argv: [brew, trust, --json=v1]
+  register: packages_trust
+  changed_when: false
+  check_mode: false
+  become: false
+  tags: macos
+
+- name: Trust the taps the package list uses
+  ansible.builtin.command:
+    argv: [brew, trust, --tap, "{{ item }}"]
+  loop: >-
+    {{ packages_formulae
+       | select('match', '^[^/]+/[^/]+/')
+       | map('regex_replace', '^([^/]+/[^/]+)/.*$', '\\1')
+       | unique
+       | difference((packages_trust.stdout | from_json).taps | default([])) }}
+  changed_when: true
+  become: false
+  tags: macos
+
 - name: Install Homebrew packages
   community.general.homebrew:
     state: present

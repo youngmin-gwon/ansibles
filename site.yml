@@ -13,7 +13,6 @@
 - name: Configure every machine
   hosts: all
   environment: &homebrew_environment
-    HOMEBREW_NO_REQUIRE_TAP_TRUST: "1"
     HOMEBREW_NO_ENV_HINTS: "1"
     # 새 Mac 의 첫 실행은 bootstrap 을 부른 셸에서 돈다. 그 셸에는 아직 Homebrew 경로가
     # 없어서, 방금 깐 brew·gh·mise 를 이름으로 부르는 command 태스크가 "not found" 로
