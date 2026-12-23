@@ -45,8 +45,8 @@ Python 은 macOS 가 그 병을 빌드한 버전보다 오래되면 표준 라�
 
 | 플레이 | 대상 | 역할 |
 |---|---|---|
-| 공통 | 모든 기기 | OS 설정, Homebrew, zsh, 터미널 도구, tailscale, github, git, repository |
-| dev | `dev` 그룹 | 앱 목록, Antigravity, 언어 도구, Xcode, Android |
+| 공통 | 모든 기기 | OS 설정, Homebrew 와 일반 CLI 도구(tmux, tree, ncdu, wget, coreutils, tlrc), zsh, 터미널 도구, tailscale, github, git, repository |
+| dev | `dev` 그룹 | 앱 목록, Antigravity, 언어 도구(mise), Xcode, Android(Android CLI). iOS 의존성은 Swift Package Manager 로 받고 CocoaPods 는 두지 않습니다 |
 | home_lab | `home_lab` 그룹 | Docker, Vaultwarden, 자동 시작 등 |
 
 홈랩에만 해당하는 값(포트, 내보낼 서비스, 자동 시작 목록)은
@@ -188,7 +188,7 @@ bar_token: "{{ lookup('secret', 'bar_token', required=true) }}"       # 없으�
 
 | 역할 | 하는 일 |
 | --- | --- |
-| `legacy_cleanup` | 더 쓰지 않는 formula·cask·LaunchAgent 를 지웁니다(ser2net, XQuartz). 목록은 `group_vars/home_lab/main.yml`. 모든 기기 공통 목록(Homebrew `openssh`)은 `group_vars/all/main.yml` 이고, 이 역할은 공통 플레이에서 돕니다 |
+| `legacy_cleanup` | 더 쓰지 않는 formula·cask·LaunchAgent 를 지우고, 그것들이 끌고 왔던 의존성을 `brew autoremove` 로 치웁니다. 모든 기기 공통 목록(openssh, asdf, direnv, CocoaPods, android-commandlinetools)은 `group_vars/all/main.yml`, 서버에서만 치우는 개발 도구·앱은 `group_vars/home_lab/main.yml` 의 `legacy_cleanup_group_*` 입니다. 서버에 남기는 앱(Raycast, Ghostty)은 같은 파일의 `package_manager_casks` 입니다 |
 | `power` | `pmset` 으로 잠자기 끔(sleep 0), 정전 뒤 자동 켜짐(autorestart 1), Wake on LAN(womp 1). 다른 값만 바꿉니다 |
 | `remote_access` | RustDesk 를 깔고, 원격 로그인(sshd)은 꺼 둡니다. 필요할 때만 `remote_access_ssh_enabled: true` |
 | `docker` · `vaultwarden` | colima 와 Vaultwarden 컨테이너 |
