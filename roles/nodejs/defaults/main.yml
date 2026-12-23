@@ -1,2 +1,4 @@
 ---
 nodejs_version: lts
+# mise latest 가 받는 버전 접두어. 비우면 최신.
+nodejs_pnpm_version: ""

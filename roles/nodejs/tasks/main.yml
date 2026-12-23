@@ -7,32 +7,11 @@
     mise_tool_version: "{{ nodejs_version }}"
   tags: unix
 
-- name: Find where mise installed Node.js {{ mise_tool_resolved }}
-  ansible.builtin.command: mise where node@{{ mise_tool_resolved }}
-  register: nodejs_install_path
-  changed_when: false
-  # 상태를 읽기만 하므로 --check 에서도 실행한다.
-  check_mode: false
-  # --check 에서는 위 설치가 건너뛰어져 아직 없는 버전일 수 있다.
-  failed_when: false
-  become: false
-  tags: unix
-
-# enable 과 pnpm 본체 받기를 한 번에 한다. 링크만 생기고 본체를 못 받은 채 끝나면 다음
-# 실행에서 creates 때문에 다시 시도하지 않으므로, 둘 중 하나라도 실패하면 링크를 지운다.
-- name: Enable pnpm through corepack when pnpm is not installed
-  ansible.builtin.command:
-    argv:
-      - mise
-      - exec
-      - node@{{ mise_tool_resolved }}
-      - --
-      - sh
-      - -c
-      - corepack enable && corepack prepare pnpm@latest --activate || { rm -f "$1"; exit 1; }
-      - sh
-      - "{{ nodejs_install_path.stdout | trim }}/bin/pnpm"
-    creates: "{{ nodejs_install_path.stdout | trim }}/bin/pnpm"
-  when: nodejs_install_path.rc == 0
-  become: false
+# corepack 으로 켜지 않는다. Node 25 부터 corepack 이 함께 오지 않는다.
+- name: Install pnpm with mise
+  ansible.builtin.include_role:
+    name: mise_tool
+  vars:
+    mise_tool_name: pnpm
+    mise_tool_version: "{{ nodejs_pnpm_version }}"
   tags: unix
