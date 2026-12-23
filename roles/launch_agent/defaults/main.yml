@@ -1,0 +1,29 @@
+---
+# 사용자 LaunchAgent 하나를 맞추는 공용 역할. 다른 역할이 include_role 로 부른다.
+#
+#   - ansible.builtin.include_role:
+#       name: launch_agent
+#     vars:
+#       launch_agent_label: local.example
+#       launch_agent_plist:            # Label 을 뺀 plist 내용. 키 순서 그대로 쓴다.
+#         ProgramArguments: [/bin/bash, /path/to/script.sh]
+#         EnvironmentVariables: {FOO: bar}   # 값은 모두 문자열로 쓴다(launchd 가 요구한다)
+#         RunAtLoad: true
+#       launch_agent_restart: "{{ my_script is changed }}"
+#
+# 예전에는 vaultwarden_backup·homeassistant_backup·autostart·git 이 같은 흐름(plist 쓰기 →
+# 올라가 있는지 묻기 → 바뀌었거나 없으면 다시 올리기)을 각자 복사해 갖고 있었다. 한 곳을
+# 고치면 나머지가 어긋났다(git 은 "올라가 있는지" 확인이 빠져 있었다).
+
+launch_agent_label: ""
+launch_agent_plist: {}
+
+# present | absent. absent 면 내리고 plist 를 지운다.
+launch_agent_state: present
+
+# plist 는 그대로지만 다시 올려야 할 때(에이전트가 부르는 스크립트가 바뀐 때 등) true.
+# 다시 올리면 RunAtLoad 가 있는 에이전트는 한 번 돈다.
+launch_agent_restart: false
+
+# 이 역할을 부른 역할 이름. plist 머리 주석에만 쓴다.
+launch_agent_owner: ""

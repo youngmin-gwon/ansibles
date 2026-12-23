@@ -1,0 +1,78 @@
+---
+- name: Work out the plist path of {{ launch_agent_label }}
+  ansible.builtin.set_fact:
+    launch_agent_path: "{{ ansible_facts['user_dir'] }}/Library/LaunchAgents/{{ launch_agent_label }}.plist"
+  tags: always
+
+- name: Write the launch agent {{ launch_agent_label }}
+  ansible.builtin.template:
+    src: agent.plist.j2
+    dest: "{{ launch_agent_path }}"
+    mode: "0644"
+    # 잘못된 plist 는 launchd 가 조용히 무시한다. 쓰기 전에 걸러 낸다.
+    validate: plutil -lint %s
+  register: launch_agent_written
+  when: launch_agent_state == 'present'
+  become: false
+  tags: always
+
+# plist 가 그대로여도 작업이 launchd 에 없을 수 있다 — 지난 실행이 plist 를 쓴 직후
+# 실패했거나, 누가 launchctl 로 내렸거나. 파일 변화만 보면 그런 상태가 영영 안 고쳐진다.
+# 읽기만 하므로 --check 에서도 돈다.
+- name: Check whether launchd has loaded {{ launch_agent_label }}
+  ansible.builtin.command: launchctl print gui/{{ ansible_facts['user_uid'] }}/{{ launch_agent_label }}
+  register: launch_agent_loaded
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: false
+  tags: always
+
+# 한 번 돌고 끝나거나 정해진 때만 도는 작업이 많아 "실행 중" 상태가 없다. started 를
+# 매번 요청하면 매번 다시 돌고 changed 가 된다(백업이면 실행마다 백업이 하나 더 생긴다).
+# 바뀌었거나, 다시 올려 달라고 했거나, 올라가 있지 않을 때만 올린다.
+#
+# --check 에서는 건너뛴다. plist 가 아직 디스크에 없으면 launchd 모듈이 라벨로 파일을
+# 찾지 못하고 실패한다. 무엇이 바뀔지는 위 template 의 --diff 로 보인다.
+# restarted 는 unload → load → start 로 plist 를 다시 읽는다. 그런데 모듈은 "실행 상태가
+# 바뀌었는지"로 changed 를 정해서, 한 번 돌고 끝나는 작업(전에도 후에도 stopped)은 다시
+# 올려도 ok 로 보고한다. 이 태스크는 다시 올려야 할 때만 돌므로 changed 로 보고한다.
+- name: Load the launch agent {{ launch_agent_label }}
+  community.general.launchd:
+    name: "{{ launch_agent_label }}"
+    state: restarted
+  changed_when: true
+  when:
+    - launch_agent_state == 'present'
+    - not ansible_check_mode
+    - launch_agent_written is changed
+      or launch_agent_restart | bool
+      or launch_agent_loaded.rc != 0
+  become: false
+  tags: always
+
+- name: Look for the plist of {{ launch_agent_label }}
+  ansible.builtin.stat:
+    path: "{{ launch_agent_path }}"
+  register: launch_agent_file
+  when: launch_agent_state == 'absent'
+  become: false
+  tags: always
+
+- name: Unload the launch agent {{ launch_agent_label }}
+  community.general.launchd:
+    name: "{{ launch_agent_label }}"
+    state: unloaded
+  when:
+    - launch_agent_state == 'absent'
+    - launch_agent_file.stat.exists
+  become: false
+  tags: always
+
+- name: Remove the plist of {{ launch_agent_label }}
+  ansible.builtin.file:
+    path: "{{ launch_agent_path }}"
+    state: absent
+  when: launch_agent_state == 'absent'
+  become: false
+  tags: always

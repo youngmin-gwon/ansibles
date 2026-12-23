@@ -22,6 +22,9 @@ command_timeout=${AUTOSTART_COMMAND_TIMEOUT:-30}
 utmctl=${AUTOSTART_UTMCTL:-/Applications/UTM.app/Contents/MacOS/utmctl}
 
 pause_file=${AUTOSTART_PAUSE_DIR:+$AUTOSTART_PAUSE_DIR/$name}
+# 지난 실행의 결과를 적어 두는 곳(로그를 바뀐 때만 남기려고).
+state_dir="${TMPDIR:-/tmp}/autostart-state"
+/bin/mkdir -p "$state_dir" 2>/dev/null
 
 log() {
   printf '%s [%s] %s\n' "$(/bin/date '+%Y-%m-%d %H:%M:%S')" "$name" "$*"
@@ -101,15 +104,26 @@ start_app() {
 # 뒤에는 Mac 쪽에 남는다) VM 이 떠 있을 때마다 확인한다. 이미 붙어 있으면 utmctl 이
 # "already connected" 를 내고 아무것도 바꾸지 않는다 — 장치가 끊겼다 붙지 않는다.
 # 장치가 Mac 에 꽂혀 있지 않으면 로그만 남기고 넘어간다.
+#
+# 같은 실패를 5분마다 로그에 쌓지 않도록, 결과가 지난번과 달라졌을 때만 남긴다(장치마다
+# 마지막 결과를 상태 파일에 적어 둔다).
 connect_usb_devices() {
-  local vm=$1 device output
+  local vm=$1 device output result state_file previous
   for device in ${AUTOSTART_USB:-}; do
     output=$(with_timeout "$command_timeout" "$utmctl" usb connect "$vm" "$device" 2>&1)
     case "$output" in
-      *"already connected"*) ;;
-      "") log "connected USB $device to $vm" ;;
-      *) log "could not connect USB $device to $vm: $output" ;;
+      *"already connected"* | "") result=connected ;;
+      *) result="failed: $output" ;;
     esac
+    state_file="$state_dir/$name.usb.$(printf '%s' "$device" | /usr/bin/tr -c 'A-Za-z0-9' '_')"
+    previous=$(/bin/cat "$state_file" 2>/dev/null)
+    if [ "$result" != "$previous" ]; then
+      case "$result" in
+        connected) log "USB $device is connected to $vm" ;;
+        *) log "could not connect USB $device to $vm: $output" ;;
+      esac
+      printf '%s' "$result" >"$state_file"
+    fi
   done
 }
 

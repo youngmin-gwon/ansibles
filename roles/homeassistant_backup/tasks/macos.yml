@@ -101,36 +101,36 @@
   become: false
   tags: macos, homeassistant_backup
 
-- name: Write the Home Assistant backup launch agent
-  ansible.builtin.template:
-    src: agent.plist.j2
-    dest: "{{ service_manager_directory }}/{{ homeassistant_backup_label }}.{{ service_file_format }}"
-    mode: "0644"
-    # 잘못된 plist 는 launchd 가 조용히 무시한다. 쓰기 전에 걸러 낸다.
-    validate: plutil -lint %s
-  register: homeassistant_backup_plist
-  become: false
-  tags: macos, homeassistant_backup
-
-# 파일 변화만 보면, 누가 launchctl 로 내린 상태가 영영 안 고쳐진다. 읽기만 하므로 --check 에서도 돈다.
-- name: Check whether launchd has loaded the Home Assistant backup agent
-  ansible.builtin.command: launchctl print gui/{{ ansible_facts['user_uid'] }}/{{ homeassistant_backup_label }}
-  register: homeassistant_backup_loaded
-  changed_when: false
-  failed_when: false
-  check_mode: false
-  become: false
-  tags: macos, homeassistant_backup
-
-# 바뀌었거나 올라가 있지 않을 때만 다시 올린다. --check 에서는 plist 가 아직 없을 수 있어 건너뛴다.
-- name: Load the Home Assistant backup agent
-  community.general.launchd:
-    name: "{{ homeassistant_backup_label }}"
-    state: restarted
-  become: false
-  when:
-    - not ansible_check_mode
-    - homeassistant_backup_plist is changed
-      or homeassistant_backup_script is changed
-      or homeassistant_backup_loaded.rc != 0
+# plist 를 쓰고, 바뀌었거나 스크립트가 바뀌었거나 올라가 있지 않을 때만 다시 올린다
+# (roles/launch_agent).
+- name: Run the Home Assistant backup from launchd
+  ansible.builtin.include_role:
+    name: launch_agent
+  vars:
+    launch_agent_owner: homeassistant_backup
+    launch_agent_label: "{{ homeassistant_backup_label }}"
+    launch_agent_restart: "{{ homeassistant_backup_script is changed }}"
+    launch_agent_plist:
+      ProgramArguments:
+        - /bin/bash
+        - "{{ homeassistant_backup_script_directory }}/homeassistant-backup.sh"
+      EnvironmentVariables:
+        HA_BACKUP_HOST: "{{ homeassistant_backup_host }}"
+        HA_BACKUP_USER: "{{ homeassistant_backup_user }}"
+        HA_BACKUP_PORT: "{{ homeassistant_backup_port | int }}"
+        HA_BACKUP_KEY: "{{ homeassistant_backup_key_path }}"
+        HA_BACKUP_REMOTE_DIR: "{{ homeassistant_backup_remote_directory }}"
+        HA_BACKUP_DEST: "{{ homeassistant_backup_destination | trim }}"
+        HA_BACKUP_RETENTION: "{{ homeassistant_backup_retention | int }}"
+        HA_BACKUP_ATTEMPTS: "{{ homeassistant_backup_attempts | int }}"
+        HA_BACKUP_RETRY_DELAY: "{{ homeassistant_backup_retry_delay | int }}"
+      # 로그인(그리고 에이전트를 다시 올릴 때)마다 한 번, 그 뒤로는 매일.
+      RunAtLoad: true
+      StartCalendarInterval:
+        Hour: "{{ homeassistant_backup_hour | int }}"
+        Minute: "{{ homeassistant_backup_minute | int }}"
+      ProcessType: Background
+      LowPriorityIO: true
+      StandardOutPath: "{{ homeassistant_backup_log_directory }}/homeassistant-backup.log"
+      StandardErrorPath: "{{ homeassistant_backup_log_directory }}/homeassistant-backup.log"
   tags: macos, homeassistant_backup

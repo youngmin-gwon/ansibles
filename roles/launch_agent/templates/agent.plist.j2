@@ -1,0 +1,51 @@
+{#- 값의 형(문자열·정수·참거짓·목록·사전)을 보고 plist 요소로 바꾼다.
+    EnvironmentVariables 의 값은 launchd 가 문자열만 받으므로 문자열로 고정한다. -#}
+{%- macro render(value, depth, as_string=false) -%}
+{%- set pad = '    ' * depth -%}
+{%- if as_string -%}
+{{ pad }}<string>{{ value | string | e }}</string>
+{% elif value is sameas true -%}
+{{ pad }}<true/>
+{% elif value is sameas false -%}
+{{ pad }}<false/>
+{% elif value is number -%}
+{{ pad }}<integer>{{ value | int }}</integer>
+{% elif value is mapping -%}
+{{ pad }}<dict>
+{% for key, item in value.items() -%}
+{{ pad }}    <key>{{ key | e }}</key>
+{{ render(item, depth + 1) -}}
+{% endfor -%}
+{{ pad }}</dict>
+{% elif value is iterable and value is not string -%}
+{{ pad }}<array>
+{% for item in value -%}
+{{ render(item, depth + 1) -}}
+{% endfor -%}
+{{ pad }}</array>
+{% else -%}
+{{ pad }}<string>{{ value | e }}</string>
+{% endif -%}
+{%- endmacro -%}
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple Computer//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- {{ ansible_managed }} (roles/{{ launch_agent_owner | default('launch_agent', true) }}) -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>{{ launch_agent_label | e }}</string>
+{% for key, item in launch_agent_plist.items() %}
+    <key>{{ key | e }}</key>
+{% if key == 'EnvironmentVariables' %}
+    <dict>
+{% for name, env in item.items() %}
+        <key>{{ name | e }}</key>
+{{ render(env, 2, true) -}}
+{% endfor %}
+    </dict>
+{% else %}
+{{ render(item, 1) -}}
+{% endif %}
+{% endfor %}
+</dict>
+</plist>

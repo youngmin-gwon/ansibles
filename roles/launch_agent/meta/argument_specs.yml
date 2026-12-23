@@ -1,0 +1,17 @@
+---
+argument_specs:
+  main:
+    short_description: Write, load or remove one user LaunchAgent, idempotently
+    options:
+      launch_agent_label:
+        type: str
+        required: true
+      launch_agent_plist:
+        type: dict
+      launch_agent_state:
+        type: str
+        choices: [present, absent]
+      launch_agent_restart:
+        type: bool
+      launch_agent_owner:
+        type: str

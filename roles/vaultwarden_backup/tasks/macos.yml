@@ -36,41 +36,37 @@
   become: false
   tags: macos, vaultwarden_backup
 
-- name: Write the Vaultwarden backup launch agent
-  ansible.builtin.template:
-    src: agent.plist.j2
-    dest: "{{ service_manager_directory }}/{{ vaultwarden_backup_label }}.{{ service_file_format }}"
-    mode: "0644"
-    # 잘못된 plist 는 launchd 가 조용히 무시한다. 쓰기 전에 걸러 낸다.
-    validate: plutil -lint %s
-  register: vaultwarden_backup_plist
-  become: false
-  tags: macos, vaultwarden_backup
-
-# 파일 변화만 보면, 지난 실행이 plist 를 쓴 직후 실패했거나 누가 launchctl 로 내린
-# 상태가 영영 안 고쳐진다. 읽기만 하므로 --check 에서도 돈다.
-- name: Check whether launchd has loaded the Vaultwarden backup agent
-  ansible.builtin.command: launchctl print gui/{{ ansible_facts['user_uid'] }}/{{ vaultwarden_backup_label }}
-  register: vaultwarden_backup_loaded
-  changed_when: false
-  failed_when: false
-  check_mode: false
-  become: false
-  tags: macos, vaultwarden_backup
-
-# plist 나 스크립트가 바뀌었거나 올라가 있지 않을 때만 다시 올린다. 매번 올리면 매번
-# RunAtLoad 로 백업이 하나씩 더 생기고, 실행마다 changed 가 된다.
-#
-# --check 에서는 건너뛴다. plist 가 아직 디스크에 없으면 launchd 모듈이 라벨로 파일을
-# 찾지 못하고 실패한다. 무엇이 바뀔지는 위 template 의 --diff 로 보인다.
-- name: Load the Vaultwarden backup agent
-  community.general.launchd:
-    name: "{{ vaultwarden_backup_label }}"
-    state: restarted
-  become: false
-  when:
-    - not ansible_check_mode
-    - vaultwarden_backup_plist is changed
-      or vaultwarden_backup_script is changed
-      or vaultwarden_backup_loaded.rc != 0
+# plist 를 쓰고, 바뀌었거나 스크립트가 바뀌었거나 올라가 있지 않을 때만 다시 올린다
+# (roles/launch_agent). 매번 올리면 RunAtLoad 로 백업이 실행마다 하나씩 더 생긴다.
+- name: Run the Vaultwarden backup from launchd
+  ansible.builtin.include_role:
+    name: launch_agent
+  vars:
+    launch_agent_owner: vaultwarden_backup
+    launch_agent_label: "{{ vaultwarden_backup_label }}"
+    launch_agent_restart: "{{ vaultwarden_backup_script is changed }}"
+    launch_agent_plist:
+      ProgramArguments:
+        - /bin/bash
+        - "{{ vaultwarden_backup_script_directory }}/vaultwarden-backup.sh"
+      EnvironmentVariables:
+        VW_BACKUP_SOURCE: "{{ vaultwarden_backup_source | trim }}"
+        VW_BACKUP_DEST: "{{ vaultwarden_backup_destination | trim }}"
+        VW_BACKUP_RETENTION: "{{ vaultwarden_backup_retention | int }}"
+        VW_BACKUP_CONTAINER: "{{ vaultwarden_backup_container }}"
+        VW_BACKUP_DOCKER: "{{ vaultwarden_backup_docker_path }}"
+        VW_BACKUP_ATTEMPTS: "{{ vaultwarden_backup_attempts | int }}"
+        VW_BACKUP_RETRY_DELAY: "{{ vaultwarden_backup_retry_delay | int }}"
+        # docker 는 colima 의 소켓으로 간다. launchd 에는 docker context 설정이 안 보일 수 있다.
+        DOCKER_HOST: "{{ docker_host_env | trim }}"
+      # 로그인(그리고 에이전트를 다시 올릴 때)마다 한 번, 그 뒤로는 매일.
+      RunAtLoad: true
+      StartCalendarInterval:
+        Hour: "{{ vaultwarden_backup_hour | int }}"
+        Minute: "{{ vaultwarden_backup_minute | int }}"
+      # 백업은 사용자 일을 방해하지 않게 낮은 우선순위로.
+      ProcessType: Background
+      LowPriorityIO: true
+      StandardOutPath: "{{ vaultwarden_backup_log_directory }}/vaultwarden-backup.log"
+      StandardErrorPath: "{{ vaultwarden_backup_log_directory }}/vaultwarden-backup.log"
   tags: macos, vaultwarden_backup

@@ -38,13 +38,24 @@ die() {
 
 staging=''
 snapshot=''
+lock=''
 # trap 으로만 불린다.
 # shellcheck disable=SC2317
 cleanup() {
   [ -n "$snapshot" ] && /bin/rm -f "$snapshot"
   [ -n "$staging" ] && /bin/rm -rf "$staging"
+  [ -n "$lock" ] && /bin/rmdir "$lock" 2>/dev/null
 }
 trap cleanup EXIT
+
+# 손으로 돌린 것과 launchd 가 돌린 것이 겹치지 않게 한다(mkdir 은 원자적이다). 겹치면
+# 같은 초에 같은 이름(stamp)을 쓰거나, 아래에서 서로의 .partial 을 지울 수 있다.
+# 강제로 죽어 남은 잠금(6시간 넘은 것)은 버린다.
+/bin/mkdir -p "$dest_dir" || die "could not create $dest_dir"
+/usr/bin/find "$dest_dir/.vaultwarden-backup.lock" -maxdepth 0 -type d -mmin +360 -exec /bin/rmdir {} \; 2>/dev/null
+/bin/mkdir "$dest_dir/.vaultwarden-backup.lock" 2>/dev/null ||
+  die "another run holds $dest_dir/.vaultwarden-backup.lock (remove it if no run is active)"
+lock="$dest_dir/.vaultwarden-backup.lock"
 
 # 로그인 직후에는 colima 가 아직 VM 을 띄우는 중일 수 있다. 컨테이너가 대답할 때까지
 # 기다린다. 끝내 안 되면 실패로 남긴다 — 컨테이너가 없다고 살아 있는 파일을 복사하는
@@ -80,7 +91,6 @@ for item in attachments sends config.json rsa_key.pem rsa_key.pub.pem rsa_key.de
   fi
 done
 
-/bin/mkdir -p "$dest_dir" || die "could not create $dest_dir"
 stamp=$(/bin/date '+%Y%m%d-%H%M%S')
 archive="$dest_dir/vaultwarden-$stamp.tar.gz"
 # 다른 이름으로 다 쓴 뒤 옮긴다. 쓰다 끊긴 파일이 백업처럼 보이거나 iCloud 가 반쪽짜리를

@@ -3,8 +3,6 @@
 - name: Work out the launchd names for {{ autostart_item.name }}
   ansible.builtin.set_fact:
     autostart_label: "{{ autostart_label_prefix }}.{{ autostart_item.name }}"
-    autostart_plist_path: >-
-      {{ service_manager_directory }}/{{ autostart_label_prefix }}.{{ autostart_item.name }}.{{ service_file_format }}
     autostart_present: "{{ (autostart_item.state | default('present')) == 'present' }}"
   tags: macos, autostart
 
@@ -36,74 +34,69 @@
   when: autostart_present
   tags: macos, autostart
 
-- name: Write the launch agent for {{ autostart_item.name }}
-  ansible.builtin.template:
-    src: agent.plist.j2
-    dest: "{{ autostart_plist_path }}"
-    mode: "0644"
-    # 잘못된 plist 를 올리면 launchd 는 조용히 무시한다. 쓰기 전에 걸러 낸다.
-    validate: plutil -lint %s
-  register: autostart_plist
-  become: false
+# plist 내용. 예전 templates/agent.plist.j2 를 데이터로 옮겼다.
+- name: Work out the launch agent for {{ autostart_item.name }}
+  ansible.builtin.set_fact:
+    autostart_arguments: >-
+      {{ [autostart_item.app, autostart_item.process | default(autostart_item.app)]
+           if autostart_item.kind == 'app'
+         else [autostart_item.vm] if autostart_item.kind == 'utm_vm'
+         else autostart_item.command }}
+    autostart_environment: >-
+      {{ {
+           'AUTOSTART_NAME': autostart_item.name,
+           'AUTOSTART_PAUSE_DIR': autostart_pause_directory,
+           'AUTOSTART_ATTEMPTS': autostart_attempts,
+           'AUTOSTART_RETRY_DELAY': autostart_retry_delay,
+           'AUTOSTART_NETWORK_TIMEOUT':
+             autostart_network_timeout if autostart_item.wait_for_network | default(true) else 0,
+           'AUTOSTART_COMMAND_TIMEOUT': autostart_command_timeout,
+           'AUTOSTART_UTMCTL': autostart_utmctl_path,
+         }
+         | combine({'AUTOSTART_USB': autostart_item.usb | join(' ')}
+                   if autostart_item.kind == 'utm_vm' and autostart_item.usb | default([]) | length > 0
+                   else {})
+         | combine({'PATH': autostart_command_path} if autostart_item.kind == 'command' else {})
+         | combine({'AUTOSTART_CHECK': autostart_item.check | join(' ')}
+                   if autostart_item.kind == 'command' and autostart_item.check is defined
+                   else {}) }}
   when: autostart_present
   tags: macos, autostart
 
-# plist 가 그대로여도 작업이 launchd 에 없을 수 있다 — 지난 실행이 plist 를 쓴 직후
-# 실패했거나, 누가 launchctl 로 내렸거나. 파일 변화만 보면 그런 상태가 영영 안 고쳐진다.
-# 그래서 실제로 올라가 있는지 한 번 물어본다. 읽기만 하므로 --check 에서도 돈다.
-- name: Check whether launchd has loaded {{ autostart_item.name }}
-  ansible.builtin.command: launchctl print gui/{{ ansible_facts['user_uid'] }}/{{ autostart_label }}
-  register: autostart_loaded
-  changed_when: false
-  failed_when: false
-  check_mode: false
-  become: false
-  when: autostart_present
-  tags: macos, autostart
-
-# 로그인 때 한 번 돌고 끝나는 작업이라 "실행 중"인 상태가 없다. started 를 매번 요청하면
-# 매번 다시 돌고 매번 changed 가 된다. plist 가 바뀌었거나 올라가 있지 않을 때만 올린다.
+# - launchd 의 기본 PATH 에는 /opt/homebrew/bin 이 없어 command 항목에는 PATH 를 넣는다.
+# - interval 이 있으면 그 간격마다 다시 확인한다. 떠 있으면 스크립트는 아무것도 하지 않는다.
+# - command 항목: 스크립트가 끝나면 launchd 는 같은 프로세스 그룹에 남은 프로세스를 모두
+#   죽인다. colima start 처럼 데몬을 띄우고 돌아오는 명령은 그 데몬이 함께 죽지 않게 둔다.
+# - GUI 로그인 세션에서만 올린다. ssh 로만 들어온 세션에서는 open 이 쓸모없다.
 #
-# 올리는 순간 RunAtLoad 로 스크립트가 한 번 돈다. 이미 켜져 있으면 스크립트가 아무것도
-# 하지 않으므로 돌고 있는 VM·앱을 건드리지 않는다.
+# 로그인 때 한 번 도는 작업이라 "실행 중" 상태가 없다. plist 가 바뀌었거나 올라가 있지
+# 않을 때만 다시 올린다(roles/launch_agent). 올리는 순간 RunAtLoad 로 스크립트가 한 번
+# 도는데, 이미 켜져 있으면 스크립트가 아무것도 하지 않으므로 돌고 있는 VM·앱을 건드리지
+# 않는다. 공용 스크립트만 바뀐 때는 다시 올리지 않는다 — launchd 가 실행 때마다 새로 읽는다.
 #
-# --check 에서는 건너뛴다. plist 가 아직 디스크에 없어서 launchd 모듈이 라벨로 파일을
-# 찾지 못하고 실패한다. 무엇이 바뀔지는 위 template 의 --diff 로 보인다.
-- name: Load the launch agent for {{ autostart_item.name }}
-  community.general.launchd:
-    name: "{{ autostart_label }}"
-    state: restarted
-  become: false
-  when:
-    - autostart_present
-    - not ansible_check_mode
-    - autostart_plist is changed or autostart_loaded.rc != 0
-  tags: macos, autostart
-
-- name: Look for a leftover launch agent of {{ autostart_item.name }}
-  ansible.builtin.stat:
-    path: "{{ autostart_plist_path }}"
-  register: autostart_leftover
-  become: false
-  when: not autostart_present
-  tags: macos, autostart
-
-# 우리 스크립트는 open·utmctl 을 부르고 곧 끝나므로, 내려도 켜 둔 앱이나 VM 은 꺼지지
-# 않는다. 다음 로그인부터 켜지지 않을 뿐이다.
-- name: Unload the launch agent for {{ autostart_item.name }}
-  community.general.launchd:
-    name: "{{ autostart_label }}"
-    state: unloaded
-  become: false
-  when:
-    - not autostart_present
-    - autostart_leftover.stat.exists
-  tags: macos, autostart
-
-- name: Remove the launch agent for {{ autostart_item.name }}
-  ansible.builtin.file:
-    path: "{{ autostart_plist_path }}"
-    state: absent
-  become: false
-  when: not autostart_present
+# absent 면 내리고 지운다. 우리 스크립트는 open·utmctl 을 부르고 곧 끝나므로, 내려도 켜 둔
+# 앱이나 VM 은 꺼지지 않는다. 다음 로그인부터 켜지지 않을 뿐이다.
+- name: Run from launchd | {{ autostart_item.name }}
+  ansible.builtin.include_role:
+    name: launch_agent
+  vars:
+    launch_agent_owner: autostart
+    launch_agent_label: "{{ autostart_label }}"
+    launch_agent_state: "{{ 'present' if autostart_present else 'absent' }}"
+    launch_agent_plist: >-
+      {{ {
+           'ProgramArguments':
+             ['/bin/bash', autostart_script_directory ~ '/autostart.sh', autostart_item.kind]
+             + (autostart_arguments | default([])),
+           'EnvironmentVariables': autostart_environment | default({}),
+           'RunAtLoad': true,
+         }
+         | combine({'StartInterval': autostart_item.interval | int}
+                   if autostart_item.interval is defined else {})
+         | combine({'AbandonProcessGroup': true} if autostart_item.kind == 'command' else {})
+         | combine({
+             'LimitLoadToSessionType': 'Aqua',
+             'StandardOutPath': autostart_log_directory ~ '/' ~ autostart_item.name ~ '.log',
+             'StandardErrorPath': autostart_log_directory ~ '/' ~ autostart_item.name ~ '.log',
+           }) }}
   tags: macos, autostart
