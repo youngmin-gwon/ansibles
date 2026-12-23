@@ -11,7 +11,27 @@
     xcode_macos_is_old: >-
       {{ xcode_minimum_macos | length > 0
          and ansible_facts['distribution_version'] is version(xcode_minimum_macos, '<') }}
+    # df -Pk 의 둘째 줄 넷째 칸이 남은 KB 다. 읽지 못했으면 막지 않는다.
+    xcode_free_gb: "{{ ((xcode_disk.stdout_lines | default([]) | last | default('')).split()[3] | default(0) | int / 1048576) | int }}"
+    xcode_disk_is_full: "{{ xcode_disk.rc | default(1) == 0 and xcode_free_gb | int < xcode_minimum_free_gb | int }}"
   block:
+    - name: Read the free disk space
+      ansible.builtin.command:
+        argv: [df, -Pk, "{{ xcode_applications_directory }}"]
+      register: xcode_disk
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      become: false
+
+    - name: Say that the disk has too little space for Xcode
+      ansible.builtin.debug:
+        msg: >-
+          {{ xcode_label }} 을 받으려면 {{ xcode_minimum_free_gb }}GB 가 비어 있어야 하는데
+          {{ xcode_free_gb }}GB 남았습니다. 설치하지 않고 넘어갑니다. 공간을 비운 뒤 다시 실행하세요.
+          쓰지 않는 옛 Xcode 는 xcodes uninstall 로 지울 수 있습니다.
+      when: xcode_disk_is_full | bool
+
     - name: Say that macOS is too old for this Xcode
       ansible.builtin.debug:
         msg: >-
@@ -28,12 +48,14 @@
       when:
         - ansible_check_mode
         - not xcode_macos_is_old | bool
+        - not xcode_disk_is_full | bool
 
     - name: Install Xcode with xcodes
       ansible.builtin.include_tasks: install.yml
       when:
         - not ansible_check_mode
         - not xcode_macos_is_old | bool
+        - not xcode_disk_is_full | bool
 
 - name: Set up the installed Xcode
   ansible.builtin.include_tasks: setup.yml

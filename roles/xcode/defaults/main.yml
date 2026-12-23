@@ -13,6 +13,10 @@ xcode_bundle_identifier_prefix: "dev.youngmin"
 xcode_version: "27.3"
 xcode_minimum_macos: "26.6"
 
+# Xcode 를 받기 전에 비어 있어야 하는 공간(GB). 압축 파일, 푼 앱, 시뮬레이터가 한동안 함께 자리를
+# 차지하는 것을 넉넉히 어림한 값이다. 0 이면 확인하지 않는다.
+xcode_minimum_free_gb: 50
+
 # 이 플랫폼의 시뮬레이터 런타임이 없으면 받는다(iOS 는 8GB 안팎). Xcode 15 부터는 이것이 없으면
 # iOS 빌드도 되지 않는다. simctl 과 xcodebuild -downloadPlatform 이 쓰는 이름과 SDK 이름의 짝.
 xcode_platforms:

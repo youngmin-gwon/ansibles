@@ -11,6 +11,8 @@ argument_specs:
         type: str
       xcode_minimum_macos:
         type: str
+      xcode_minimum_free_gb:
+        type: int
       xcode_platforms:
         type: list
         elements: dict
