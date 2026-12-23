@@ -1,0 +1,17 @@
+---
+argument_specs:
+  main:
+    short_description: Upgrade Homebrew formulae weekly and report outdated apps
+    options:
+      homebrew_upgrade_label:
+        type: str
+      homebrew_upgrade_weekday:
+        type: int
+      homebrew_upgrade_hour:
+        type: int
+      homebrew_upgrade_minute:
+        type: int
+      homebrew_upgrade_script_directory:
+        type: str
+      homebrew_upgrade_log_directory:
+        type: str

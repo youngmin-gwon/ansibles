@@ -1,0 +1,10 @@
+---
+# 홈랩 Mac 의 Homebrew formula 를 주마다 올린다. cask(앱)는 알리기만 한다
+# (files/homebrew-upgrade.sh 머리말).
+homebrew_upgrade_label: local.homebrew-upgrade
+# launchd 의 요일: 0 과 7 이 일요일, 1 이 월요일.
+homebrew_upgrade_weekday: 1
+homebrew_upgrade_hour: 5
+homebrew_upgrade_minute: 0
+homebrew_upgrade_script_directory: "{{ ansible_facts['user_dir'] }}/Library/Application Support/homebrew-upgrade"
+homebrew_upgrade_log_directory: "{{ ansible_facts['user_dir'] }}/Library/Logs/homebrew-upgrade"

@@ -1,0 +1,46 @@
+---
+- name: Ensure the Homebrew upgrade script and log directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0700"
+  loop:
+    - "{{ homebrew_upgrade_script_directory }}"
+    - "{{ homebrew_upgrade_log_directory }}"
+  become: false
+  tags: macos, homebrew_upgrade
+
+# launchd 는 실행할 때마다 스크립트를 새로 읽으므로, 스크립트만 바뀐 때는 다시 올리지 않는다.
+- name: Install the Homebrew upgrade script
+  ansible.builtin.copy:
+    src: homebrew-upgrade.sh
+    dest: "{{ homebrew_upgrade_script_directory }}/homebrew-upgrade.sh"
+    mode: "0755"
+  become: false
+  tags: macos, homebrew_upgrade
+
+# RunAtLoad 는 두지 않는다. 로그인하거나 에이전트를 다시 올릴 때마다 업데이트가 돌면 안 된다.
+- name: Run the Homebrew upgrade from launchd
+  ansible.builtin.include_role:
+    name: launch_agent
+  vars:
+    launch_agent_owner: homebrew_upgrade
+    launch_agent_label: "{{ homebrew_upgrade_label }}"
+    launch_agent_plist:
+      ProgramArguments:
+        - /bin/bash
+        - "{{ homebrew_upgrade_script_directory }}/homebrew-upgrade.sh"
+      EnvironmentVariables:
+        HOMEBREW_UPGRADE_STATE_DIR: "{{ homebrew_upgrade_script_directory }}/state"
+        NOTIFY_COMMAND: "{{ notify_command | default('') }}"
+        # brew 가 부르는 git·curl 등을 Homebrew 쪽에서 찾게 한다.
+        PATH: /opt/homebrew/bin:/opt/homebrew/sbin:/usr/bin:/bin:/usr/sbin:/sbin
+      StartCalendarInterval:
+        Weekday: "{{ homebrew_upgrade_weekday | int }}"
+        Hour: "{{ homebrew_upgrade_hour | int }}"
+        Minute: "{{ homebrew_upgrade_minute | int }}"
+      ProcessType: Background
+      LowPriorityIO: true
+      StandardOutPath: "{{ homebrew_upgrade_log_directory }}/homebrew-upgrade.log"
+      StandardErrorPath: "{{ homebrew_upgrade_log_directory }}/homebrew-upgrade.log"
+  tags: macos, homebrew_upgrade
