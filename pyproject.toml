@@ -11,9 +11,11 @@ requires-python = ">=3.14,<3.15"
 dependencies = [
   "ansible-core==2.21.4",
   # community.crypto.openssh_keypair 가 암호 걸린 키를 만들 때 쓴다.
-  # 48 부터 DSA 가 deprecated 인데 ansible-core 2.21 이 import 시점에 DSA 를 불러, 매 명령마다
-  # CryptographyDeprecationWarning 이 찍힌다. ansible-core 가 고칠 때까지 묶어 둔다.
-  "cryptography<48",
+  # 50.0.0 미만에는 보안 결함이 있다(Dependabot: OpenSSL 동봉본, PKCS#7 Bleichenbacher 등).
+  # 예전에는 DSA 경고를 피하려고 48 미만으로 묶었는데, 그 때문에 수정판을 받지 못했다.
+  # 경고는 ansible-core(2.22 에서도)가 import 때 DSA 를 불러서 찍히는 것일 뿐 동작과 무관하고,
+  # bootstrap 이 PYTHONWARNINGS 로 숨긴다.
+  "cryptography>=50.0.0",
   # community.crypto.openssh_keypair 가 암호 걸린 키를 쓸 때 필요하다(없으면 "Need bcrypt module").
   "bcrypt",
   # community.docker 모듈이 Docker API 에 붙을 때 쓴다.
