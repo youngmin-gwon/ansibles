@@ -57,3 +57,12 @@ service_manager_directory: >-
   {{ ansible_facts['user_dir'] ~ '/Library/LaunchAgents'
      if is_macos else '/etc/systemd/system' }}
 service_file_format: "{{ 'plist' if is_macos else 'service' }}"
+
+# 모든 기기에서 치울 것. 키 설명은 roles/legacy_cleanup/defaults/main.yml.
+# group_vars 는 합쳐지지 않고 덮어쓰므로, group_vars/home_lab 의 목록에도 같은 항목을 적는다.
+legacy_cleanup_formulae:
+  # Homebrew 판 OpenSSH. PATH 에서 /usr/bin 의 Apple 판보다 먼저 잡히는데, 이 저장소가
+  # 쓰는 키체인 연동(ssh-add --apple-use-keychain)은 Apple 판에만 있다. 섞여 있으면
+  # github 역할의 키 등록이 "illegal option" 으로 실패했다. FIDO2 보안 키(-sk)를 쓰게
+  # 되면 다시 생각한다.
+  - openssh

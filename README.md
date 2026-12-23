@@ -165,7 +165,7 @@ bar_token: "{{ lookup('secret', 'bar_token', required=true) }}"       # 없으�
 
 | 역할 | 하는 일 |
 | --- | --- |
-| `legacy_cleanup` | 더 쓰지 않는 formula·cask·LaunchAgent 를 지웁니다(ser2net, XQuartz). 목록은 `group_vars/home_lab/main.yml` |
+| `legacy_cleanup` | 더 쓰지 않는 formula·cask·LaunchAgent 를 지웁니다(ser2net, XQuartz). 목록은 `group_vars/home_lab/main.yml`. 모든 기기 공통 목록(Homebrew `openssh`)은 `group_vars/all/main.yml` 이고, 이 역할은 공통 플레이에서 돕니다 |
 | `power` | `pmset` 으로 잠자기 끔(sleep 0), 정전 뒤 자동 켜짐(autorestart 1), Wake on LAN(womp 1). 다른 값만 바꿉니다 |
 | `remote_access` | RustDesk 를 깔고, 원격 로그인(sshd)은 꺼 둡니다. 필요할 때만 `remote_access_ssh_enabled: true` |
 | `docker` · `vaultwarden` | colima 와 Vaultwarden 컨테이너 |

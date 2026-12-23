@@ -98,6 +98,8 @@ remote_access_casks:
 # unbound 는 여기 넣지 않는다. 손으로 깐 게 아니라 gnutls 의 의존성이라
 # (gnutls ← ffmpeg·gnupg·qemu …) 지우면 그쪽이 깨진다. brew 가 알아서 관리한다.
 legacy_cleanup_formulae:
+  # group_vars/all 의 목록(이 파일이 덮어쓰므로 그대로 옮겨 적는다).
+  - openssh
   # 시리얼-네트워크 중계. formula 는 이미 지워졌는데 서비스 plist 가 남아 없는 실행
   # 파일을 계속 다시 띄우려 하고 있었다.
   - ser2net
