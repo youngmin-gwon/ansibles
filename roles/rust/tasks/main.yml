@@ -37,18 +37,15 @@
   become: false
   tags: unix
 
-# rust_bin_directory 에는 rustc·cargo 자체가, ~/.cargo/bin 에는 `cargo install` 이
-# 설치하는 바이너리가 놓인다. 후자는 아직 없을 수 있지만 없는 디렉터리가 PATH 에 있어도
-# 해롭지 않고, 처음 cargo install 을 한 순간부터 바로 동작한다.
-- name: Ensure the Rust toolchain is on PATH
-  ansible.builtin.blockinfile:
-    path: "{{ home_path }}/{{ item }}"
-    block: |
+# rust_bin_directory 에는 rustc·cargo 자체가, ~/.cargo/bin 에는 `cargo install` 이 설치하는
+# 바이너리가 놓인다. zsh 설정은 이 역할의 파일 하나에 통째로 쓴다(구조는 roles/zsh/tasks/main.yml).
+- name: Put the Rust toolchain on PATH in zsh
+  ansible.builtin.copy:
+    dest: "{{ zsh_snippet_directory }}/40-rust.zsh"
+    content: |
+      # Ansible 이 관리한다(roles/rust). 손으로 더할 것은 ~/.zshrc.local 에 둔다.
       export PATH="{{ rust_bin_directory }}:$PATH"
       export PATH="$HOME/.cargo/bin:$PATH"
-    insertbefore: "^{{ custom_config_end_delimiter }}"
-    state: present
-    marker: "# --- {mark} rust cargo ---"
-  loop: "{{ shell_rc_files }}"
-  notify: Reload shell
+    mode: "0644"
+  become: false
   tags: unix

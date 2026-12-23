@@ -59,14 +59,13 @@
   become: false
   tags: unix
 
-# 태스크 이름은 .zshrc 라고 하면서 .bashrc 에만 쓰고 있었다. 이제 어느 파일에 쓸지는
-# shell_rc_files 가 정한다.
-- name: Add pub cache line to shell rc files if Flutter is installed
-  ansible.builtin.blockinfile:
-    path: "{{ home_path }}/{{ item }}"
-    block: export PATH="$PATH":"$HOME/.pub-cache/bin"
-    insertbefore: "^{{ custom_config_end_delimiter }}"
-    marker: "# --- {mark} dart ---"
-    state: present
-  loop: "{{ shell_rc_files }}"
+# zsh 설정은 이 역할의 파일 하나에 통째로 쓴다(구조는 roles/zsh/tasks/main.yml).
+- name: Put the Dart pub cache on PATH in zsh
+  ansible.builtin.copy:
+    dest: "{{ zsh_snippet_directory }}/40-dart.zsh"
+    content: |
+      # Ansible 이 관리한다(roles/flutter). 손으로 더할 것은 ~/.zshrc.local 에 둔다.
+      export PATH="$PATH:$HOME/.pub-cache/bin"
+    mode: "0644"
+  become: false
   tags: unix

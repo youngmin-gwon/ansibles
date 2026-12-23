@@ -31,23 +31,15 @@
   become: false
   tags: unix
 
-- name: Add aliases in shell configuration
-  ansible.builtin.lineinfile:
-    path: "{{ dotfiles_directory_path }}/{{ item }}/aliases.{{ item }}"
-    line: alias vi='hx'
-    insertbefore: "^{{ custom_config_end_delimiter }}"
-    state: present
-  loop: "{{ shell_names }}"
-  become: false
-  tags: unix
-
-# 두 줄을 각각 같은 이름의 태스크로 두 번 쓰고 있었다. 셸 목록과 곱해서 한 번에 넣는다.
-- name: Add configurations in shell configuration
-  ansible.builtin.lineinfile:
-    path: "{{ dotfiles_directory_path }}/{{ item.0 }}/configs.{{ item.0 }}"
-    line: "{{ item.1 }}"
-    insertbefore: "^{{ custom_config_end_delimiter }}"
-    state: present
-  loop: "{{ shell_names | product(['export VISUAL=hx', 'export EDITOR=hx']) | list }}"
+# zsh 설정은 이 역할의 파일 하나에 통째로 쓴다(구조는 roles/zsh/tasks/main.yml).
+- name: Make helix the editor in zsh
+  ansible.builtin.copy:
+    dest: "{{ zsh_snippet_directory }}/50-helix.zsh"
+    content: |
+      # Ansible 이 관리한다(roles/helix). 손으로 더할 것은 ~/.zshrc.local 에 둔다.
+      alias vi='hx'
+      export VISUAL=hx
+      export EDITOR=hx
+    mode: "0644"
   become: false
   tags: unix

@@ -97,27 +97,16 @@
   become: false
   tags: macos
 
-- name: Ensure shell configuration files exist
+# zsh 설정은 이 역할의 파일 하나에 통째로 쓴다(구조는 roles/zsh/tasks/main.yml).
+- name: Put the Android SDK on PATH in zsh
   ansible.builtin.copy:
-    content: ""
-    dest: "{{ home_path }}/{{ item }}"
-    force: false
-    mode: "0644"
-  loop: "{{ shell_rc_files }}"
-  tags: macos
-
-- name: Ensure Android SDK paths are in shell configurations
-  ansible.builtin.blockinfile:
-    path: "{{ home_path }}/{{ item }}"
-    block: |
+    dest: "{{ zsh_snippet_directory }}/40-android.zsh"
+    content: |
+      # Ansible 이 관리한다(roles/android). 손으로 더할 것은 ~/.zshrc.local 에 둔다.
       export ANDROID_HOME="{{ android_sdk_root }}"
-      export PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin
-      export PATH=$PATH:$ANDROID_HOME/platform-tools
-      export PATH=$PATH:$ANDROID_HOME/emulator
-    insertbefore: "^{{ custom_config_end_delimiter }}"
-    state: present
-    marker: "# --- {mark} Android SDK ---"
-  loop: "{{ shell_rc_files }}"
+      export PATH="$PATH:$ANDROID_HOME/cmdline-tools/latest/bin"
+      export PATH="$PATH:$ANDROID_HOME/platform-tools"
+      export PATH="$PATH:$ANDROID_HOME/emulator"
+    mode: "0644"
   become: false
   tags: macos
-  notify: Reload shell

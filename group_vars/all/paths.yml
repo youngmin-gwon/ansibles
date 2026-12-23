@@ -4,6 +4,10 @@
 home_path: "{{ lookup('env', 'HOME') }}"
 dotfiles_directory_path: "{{ home_path }}/.config"
 
+# zsh 설정 조각을 두는 곳. 역할마다 여기에 NN-<역할>.zsh 파일 하나를 통째로 쓰고,
+# zsh 역할이 그린 ~/.zshrc 가 이름 순서대로 읽는다(설명은 roles/zsh/tasks/main.yml).
+zsh_snippet_directory: "{{ dotfiles_directory_path }}/zsh"
+
 # 장비 전용 GitHub SSH 키. 인증용과 서명용 두 개다. github 역할이 만들어 GitHub 계정에
 # 각각의 용도로 등록하고, git 역할이 ~/.ssh/config(인증 키)와 서명 설정(서명 키)에 쓴다.
 # 두 역할이 같은 파일을 가리켜야 하므로 여기 한 번만 적는다.

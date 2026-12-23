@@ -31,14 +31,14 @@
   become: false
   tags: unix
 
-# 이름은 .zshrc 라면서 .bashrc 에 bash 용 init 을 쓰고 있었다. starship init 은 셸마다
-# 인자가 다르므로 rc 파일과 셸 이름을 짝지어 돈다(item.0 = .zshrc, item.1 = zsh).
-- name: Add Starship init line to shell rc files if Starship is installed
-  ansible.builtin.blockinfile:
-    path: "{{ home_path }}/{{ item.0 }}"
-    block: 'eval "$(starship init {{ item.1 }})"'
-    insertbefore: "^{{ custom_config_end_delimiter }}"
-    marker: "# --- {mark} starship ---"
-    state: present
-  loop: "{{ shell_rc_files | zip(shell_names) | list }}"
+# 프롬프트라 맨 뒤(90)에 둔다. zsh 설정은 이 역할의 파일 하나에 통째로 쓴다
+# (구조는 roles/zsh/tasks/main.yml).
+- name: Start starship in zsh
+  ansible.builtin.copy:
+    dest: "{{ zsh_snippet_directory }}/90-starship.zsh"
+    content: |
+      # Ansible 이 관리한다(roles/starship). 손으로 더할 것은 ~/.zshrc.local 에 둔다.
+      eval "$(starship init zsh)"
+    mode: "0644"
+  become: false
   tags: unix

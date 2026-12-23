@@ -9,12 +9,14 @@
   when: ansible_facts['os_family'] == "Debian"
   tags: debian
 
-- name: Add aliases in shell configuration
-  ansible.builtin.lineinfile:
-    path: "{{ dotfiles_directory_path }}/{{ item.0 }}/aliases.{{ item.0 }}"
-    line: "{{ item.1 }}"
-    insertbefore: "^{{ custom_config_end_delimiter }}"
-    state: present
-  loop: "{{ shell_names | product([\"alias ls='lsd'\", \"alias ll='lsd -alh'\"]) | list }}"
+# zsh 설정은 이 역할의 파일 하나에 통째로 쓴다(구조는 roles/zsh/tasks/main.yml).
+- name: Add the lsd aliases to zsh
+  ansible.builtin.copy:
+    dest: "{{ zsh_snippet_directory }}/50-lsd.zsh"
+    content: |
+      # Ansible 이 관리한다(roles/lsd). 손으로 더할 것은 ~/.zshrc.local 에 둔다.
+      alias ls='lsd'
+      alias ll='lsd -alh'
+    mode: "0644"
   become: false
   tags: unix

@@ -4,10 +4,13 @@
   when: ansible_facts['os_family'] == "Darwin"
   tags: macos
 
-- name: Set yazi configuration in zsh
-  ansible.builtin.blockinfile:
-    path: "{{ dotfiles_directory_path }}/bash/functions.bash"
-    block: |
+# y 로 yazi 를 열고, 나올 때 그 디렉터리로 옮겨 간다. 예전에는 bash 에만 넣어 zsh 에는
+# 없었다. zsh 설정은 이 역할의 파일 하나에 통째로 쓴다(구조는 roles/zsh/tasks/main.yml).
+- name: Add the y function to zsh
+  ansible.builtin.copy:
+    dest: "{{ zsh_snippet_directory }}/50-yazi.zsh"
+    content: |
+      # Ansible 이 관리한다(roles/yazi). 손으로 더할 것은 ~/.zshrc.local 에 둔다.
       function y() {
         local tmp="$(mktemp -t "yazi-cwd.XXXXXX")" cwd
         yazi "$@" --cwd-file="$tmp"
@@ -16,13 +19,8 @@
         fi
         rm -f -- "$tmp"
       }
-    marker: "# --- {mark} yazi ---"
-    state: present
     mode: "0644"
-    insertbefore: "^{{ custom_config_end_delimiter }}"
   become: false
-  when: ansible_facts['env'].SHELL | basename == "bash"
-  notify: Reload shell
   tags: unix
 
 - name: Ensure destination directory exists

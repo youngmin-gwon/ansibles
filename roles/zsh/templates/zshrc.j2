@@ -1,14 +1,14 @@
-{{ custom_config_start_delimiter }}
-{{ custom_config_end_delimiter }}
-
-{{ template_config_delimiter }}
-
-# Declare $DOTFILES_ZSH path
-DOTFILES_ZSH="{{ dotfiles_zsh_path }}"
-
-# Iterate through all files in the directory
-for file in "$DOTFILES_ZSH"/*; do
-  if [[ -f "$file" ]]; then
-    source "$file"
-  fi
+# {{ ansible_managed }} (roles/zsh)
+#
+# 이 파일은 실행할 때마다 이 모양으로 되돌아간다. 설정은 역할마다 하나씩 둔 파일
+# {{ zsh_snippet_directory }}/NN-<역할>.zsh 에 있고, 여기서는 그것을 이름 순서대로 읽는다.
+# 번호가 순서를 정한다: 00 PATH → 10~30 셸 기본 → 40~50 도구 → 90 프롬프트.
+#
+# 손으로 더할 것(이 기계에서만 쓰는 설정)은 ~/.zshrc.local 에 둔다. Ansible 은 그 파일을
+# 건드리지 않는다.
+for file in "{{ zsh_snippet_directory }}"/*.zsh(N); do
+  source "$file"
 done
+unset file
+
+[[ -f "$HOME/.zshrc.local" ]] && source "$HOME/.zshrc.local"

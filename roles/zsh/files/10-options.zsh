@@ -1,4 +1,5 @@
-{{ template_config_delimiter }}
+# Ansible 이 관리한다(roles/zsh). 여기를 고치면 다음 실행 때 되돌아간다.
+# 손으로 더할 것은 ~/.zshrc.local 에 둔다.
 export LC_ALL=en_US.UTF-8
 export LANG=en_US.UTF-8
 
@@ -20,5 +21,4 @@ setopt hist_verify            # show command with history expansion to user befo
 setopt inc_append_history     # add commands to HISTFILE in order of execution
 setopt share_history          # share command history data
 
-{{ custom_config_start_delimiter }}
-{{ custom_config_end_delimiter }}
+alias c='clear'
