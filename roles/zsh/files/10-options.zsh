@@ -3,6 +3,11 @@
 export LC_ALL=en_US.UTF-8
 export LANG=en_US.UTF-8
 
+# 공식 설치 스크립트가 사용자 폴더에 까는 도구(Claude Code 등). 설치 스크립트가 .zshrc 에 덧붙인
+# 줄은 다음 실행 때 지워지므로 여기서 넣는다.
+typeset -U path
+path=("$HOME/.local/bin" $path)
+
 setopt AUTO_CD
 setopt EXTENDED_GLOB
 setopt HIST_REDUCE_BLANKS
