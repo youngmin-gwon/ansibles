@@ -130,6 +130,6 @@
     key: LoginwindowText
     type: string
     value: "{{ os_settings_login_hint_message }}"
-    state: present
+    state: "{{ 'present' if os_settings_login_hint_message | length > 0 else 'absent' }}"
   become: true
   tags: privileged
