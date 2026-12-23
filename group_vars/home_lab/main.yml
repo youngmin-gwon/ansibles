@@ -132,6 +132,9 @@ remote_access_casks:
 legacy_cleanup_formulae:
   # group_vars/all 의 목록(이 파일이 덮어쓰므로 그대로 옮겨 적는다).
   - openssh
+  # Rust 툴체인 관리자. Rust 는 개발 기기(dev 플레이의 rust 역할)에만 둔다. 홈랩에는
+  # 예전에 손으로 깐 것이 남아 있었다. 툴체인(~/.rustup)은 rustup 으로 먼저 지운다.
+  - rustup
   # 시리얼-네트워크 중계. formula 는 이미 지워졌는데 서비스 plist 가 남아 없는 실행
   # 파일을 계속 다시 띄우려 하고 있었다.
   - ser2net
