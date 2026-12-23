@@ -240,12 +240,23 @@ age -d -i - ~/Library/Mobile\ Documents/com~apple~CloudDocs/Backups/Vaultwarden/
 
 Vaultwarden 복원
 
-0. 개인키를 파일로 저장하고(`chmod 600 key.txt`) 백업을 풉니다. 끝나면 두 파일을 지웁니다:
-   `age -d -i key.txt -o vaultwarden.tar.gz vaultwarden-YYYYmmdd-HHMMSS.tar.gz.age`
-1. `docker stop vaultwarden`
-2. `~/Library/Application Support/Vaultwarden` 의 `db.sqlite3`, `db.sqlite3-wal`, `db.sqlite3-shm` 을 치웁니다.
-3. 백업 묶음을 그 자리에 풉니다: `tar -xzf vaultwarden.tar.gz -C ~/Library/Application\ Support/Vaultwarden`
-4. `docker start vaultwarden`
+2026-12-23 에 백업 하나를 이렇게 풀어 임시 컨테이너로 띄우고 로그인까지 확인했습니다. 새 기기라면 먼저 `./bootstrap` 으로
+빈 Vaultwarden 까지 세웁니다.
+
+1. 백업을 풀어 봅니다. 개인키(`AGE-SECRET-KEY-PQ-1…` 한 줄)를 붙여넣고 Enter, Ctrl-D 를 누릅니다.
+   `unknown identity type` 이 나오면 앞에 공백이 붙었거나 소문자로 넣은 것입니다.
+
+   ```sh
+   umask 077; mkdir -p ~/.cache/ansibles/restore
+   age -d -i - 백업파일.tar.gz.age | tar -xzf - -C ~/.cache/ansibles/restore
+   sqlite3 ~/.cache/ansibles/restore/db.sqlite3 'PRAGMA integrity_check;'   # ok
+   ```
+
+2. `docker stop vaultwarden`
+3. `~/Library/Application Support/Vaultwarden` 의 `db.sqlite3`, `db.sqlite3-wal`, `db.sqlite3-shm` 을 치웁니다.
+4. `cp -R ~/.cache/ansibles/restore/. ~/Library/Application\ Support/Vaultwarden/`
+5. `docker start vaultwarden` 하고 tailnet 주소(HTTPS)로 로그인해 봅니다. 웹 화면은 HTTP 주소에서는 로그인되지 않습니다.
+6. 풀어 둔 평문을 지웁니다: `rm -rf ~/.cache/ansibles/restore`
 
 Home Assistant 복원
 
