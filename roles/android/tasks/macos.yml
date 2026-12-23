@@ -55,7 +55,7 @@
 - name: Collect the installed Android SDK package ids
   ansible.builtin.set_fact:
     android_installed_sdk_packages: >-
-      {{ android_sdk_list.stdout_lines
+      {{ android_sdk_list.stdout_lines | default([])
          | select('match', '^\s+\S')
          | map('regex_replace', '^\s+(\S+).*$', '\1')
          | list }}
@@ -78,9 +78,15 @@
 # (라이선스는 열 개 남짓이고, 남는 입력은 읽지 않고 버린다).
 #
 # creates: 기본 라이선스 파일이 생겼으면 이미 동의한 것으로 보고 건너뛴다.
+#
+# sdkmanager 는 Java 로 돈다. Java 는 mise 가 깔아 플레이북의 PATH 에 없으므로 mise exec 로 부른다.
 - name: Accept Android SDK licenses
   ansible.builtin.command:
+    chdir: "{{ home_path }}"
     argv:
+      - mise
+      - exec
+      - --
       - "{{ android_sdk_root }}/cmdline-tools/latest/bin/sdkmanager"
       - --licenses
     stdin: '{{ (["y"] * 50) | join("\n") }}'
