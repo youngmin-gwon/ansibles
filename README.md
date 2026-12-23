@@ -74,6 +74,16 @@ curl -fsSL https://raw.githubusercontent.com/youngmin-gwon/ansibles/main/bootstr
 `--skip-tags privileged` 로 건너뛰는 것은 시간대, 로그인 메시지, 디스플레이 절전,
 Xcode 초기 설정 같은 관리자 작업입니다.
 
+### 셸 설정 (zsh)
+
+`~/.zshrc` 는 zsh 역할이 실행할 때마다 다시 그립니다. 설정은 역할마다 파일 하나씩
+`~/.config/zsh/NN-<역할>.zsh` 에 있고, `.zshrc` 가 이름 순서대로 읽습니다
+(00 Homebrew → 20 mise → 40 언어 PATH → 50 도구 alias → 90 starship).
+
+이 기계에서만 쓸 설정은 `~/.zshrc.local` 에 두세요. Ansible 은 그 파일을 건드리지 않고,
+`.zshrc` 가 맨 마지막에 읽습니다. 예전 구조의 파일은 `~/.config/zsh.before-snippets` 에
+한 번 복사해 두었습니다.
+
 ### GitHub SSH 키
 
 `github` 역할이 이 Mac 전용 Ed25519 키 두 개를 관리합니다.
