@@ -1,0 +1,19 @@
+---
+# mise 로 런타임 하나를 맞추는 공용 역할. java·kotlin·nodejs·flutter 가 include_role 로 부른다.
+#
+#   1. 요청한 버전(없으면 최신)을 구체적인 버전으로 푼다 — temurin-25 → temurin-25.0.1+8
+#   2. 그 버전이 없으면 설치한다
+#   3. ~/.tool-versions 에 그 버전을 고정한다
+#   4. 이제 아무 설정도 쓰지 않는 옛 버전을 지운다(mise prune). 다른 프로젝트의 mise.toml·
+#      .tool-versions 가 고른 버전은 mise 가 기억해 두었다가 남긴다.
+#
+# 끝나면 mise_tool_resolved 에 고른 버전이 남는다(부른 역할이 뒤에서 쓴다).
+
+# mise 의 도구 이름(node, java, kotlin, flutter …).
+mise_tool_name: ""
+
+# 버전 접두어. 비우면 최신. "lts", "temurin-25", "22" 처럼 mise latest 가 받는 값.
+mise_tool_version: ""
+
+# 쓰지 않는 옛 버전을 지울지.
+mise_tool_prune: true

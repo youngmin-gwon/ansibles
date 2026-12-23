@@ -1,0 +1,12 @@
+---
+argument_specs:
+  main:
+    short_description: Install the latest matching version of one mise tool, pin it and prune old ones
+    options:
+      mise_tool_name:
+        type: str
+        required: true
+      mise_tool_version:
+        type: str
+      mise_tool_prune:
+        type: bool

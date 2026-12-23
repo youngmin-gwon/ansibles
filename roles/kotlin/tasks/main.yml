@@ -1,46 +1,8 @@
 ---
-- name: Get the latest version of Kotlin
-  ansible.builtin.command: mise latest kotlin
-  register: kotlin_latest
-  changed_when: false
-  # 상태를 읽기만 하므로 --check 에서도 실행한다. 건너뛰면 뒤의 버전이 빈 값이 된다.
-  check_mode: false
-  become: false
-  tags: unix
-
-- name: Check which Kotlin versions are installed
-  ansible.builtin.command: mise ls --installed kotlin
-  register: kotlin_list
-  changed_when: false
-  failed_when: false
-  check_mode: false
-  become: false
-  tags: unix
-
-# `mise ls --installed` 은 "도구  버전  출처  요청값" 네 칸을 공백으로 나눠 찍는다.
-# 예전에는 stdout 전체를 상대로 버전 문자열을 부분문자열로 찾았는데, 그러면 1.2.3 이
-# 설치돼 있는 11.2.34 에 걸려 설치를 건너뛴다. 두 번째 칸만 정확히 비교한다.
-- name: Collect the installed Kotlin versions
-  ansible.builtin.set_fact:
-    kotlin_installed_versions: >-
-      {{ kotlin_list.stdout_lines | map('regex_replace', '^\S+\s+(\S+).*$', '\1') | list }}
-  tags: unix
-
-- name: Install Kotlin {{ kotlin_latest.stdout }}
-  ansible.builtin.command: mise install kotlin@{{ kotlin_latest.stdout }}
-  when: kotlin_latest.stdout not in kotlin_installed_versions
-  register: kotlin_install
-  changed_when: kotlin_install.rc == 0
-  become: false
-  tags: unix
-
-# ~/.tool-versions 에 쓰는 이유는 roles/java/tasks/main.yml 의 같은 태스크 주석 참고.
-- name: Pin Kotlin globally
-  ansible.builtin.lineinfile:
-    path: "{{ home_path }}/.tool-versions"
-    regexp: ^kotlin\s
-    line: kotlin {{ kotlin_latest.stdout }}
-    create: true
-    mode: "0644"
-  become: false
+- name: Install Kotlin with mise
+  ansible.builtin.include_role:
+    name: mise_tool
+  vars:
+    mise_tool_name: kotlin
+    mise_tool_version: "{{ kotlin_version }}"
   tags: unix
