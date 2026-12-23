@@ -9,6 +9,8 @@
     cmd: antigravity-ide --list-extensions
   register: installed_extensions
   changed_when: false
+  # 상태를 읽기만 하므로 --check 에서도 실행한다. 건너뛰면 아래 목록 비교가 깨진다.
+  check_mode: false
   tags:
     - macos
     - unix

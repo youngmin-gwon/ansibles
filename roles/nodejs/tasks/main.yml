@@ -6,6 +6,8 @@
   ansible.builtin.command: mise latest node@{{ nodejs_version }}
   register: nodejs_latest
   changed_when: false
+  # 상태를 읽기만 하므로 --check 에서도 실행한다. 건너뛰면 뒤의 버전이 빈 값이 된다.
+  check_mode: false
   become: false
   tags: unix
 
@@ -14,6 +16,7 @@
   register: nodejs_list
   changed_when: false
   failed_when: false
+  check_mode: false
   become: false
   tags: unix
 
@@ -47,26 +50,35 @@
 # corepack 과 pnpm 은 mise 가 설치한 node 의 bin 아래에 있다. ansible 의 command 모듈은
 # 셸 rc 를 읽지 않아 mise 셰임이 PATH 에 없으므로, 맨몸으로 부르면 "corepack: not found"
 # 로 깨진다. mise exec 로 node 환경을 거쳐 부른다.
-- name: Find the pnpm executable path
-  ansible.builtin.command: mise exec node@{{ nodejs_latest.stdout }} -- which pnpm
-  register: pnpm_path_result
-  failed_when: false
+#
+# 예전에는 mise exec ... which pnpm 으로 PATH 를 뒤졌다. corepack enable 은 node 의 bin 에
+# pnpm 링크를 만드므로, 그 파일 하나가 "이미 했다"의 증거가 된다(creates).
+- name: Find where mise installed Node.js {{ nodejs_latest.stdout }}
+  ansible.builtin.command: mise where node@{{ nodejs_latest.stdout }}
+  register: nodejs_install_path
   changed_when: false
+  # 상태를 읽기만 하므로 --check 에서도 실행한다.
+  check_mode: false
+  # --check 에서는 위 설치가 건너뛰어져 아직 없는 버전일 수 있다.
+  failed_when: false
   become: false
   tags: unix
 
-- name: Prepare corepack for pnpm when pnpm not installed
-  ansible.builtin.command: mise exec node@{{ nodejs_latest.stdout }} -- corepack enable
-  register: pnpm_prepare
-  when: pnpm_path_result.rc != 0
-  changed_when: pnpm_prepare.rc == 0
-  become: false
-  tags: unix
-
-- name: Install pnpm when pnpm not installed
-  ansible.builtin.command: mise exec node@{{ nodejs_latest.stdout }} -- corepack prepare pnpm@latest --activate
-  register: pnpm_install
-  when: pnpm_path_result.rc != 0
-  changed_when: pnpm_install.rc == 0
+# enable 과 pnpm 본체 받기를 한 번에 한다. 링크만 생기고 본체를 못 받은 채 끝나면 다음
+# 실행에서 creates 때문에 다시 시도하지 않으므로, 둘 중 하나라도 실패하면 링크를 지운다.
+- name: Enable pnpm through corepack when pnpm is not installed
+  ansible.builtin.command:
+    argv:
+      - mise
+      - exec
+      - node@{{ nodejs_latest.stdout }}
+      - --
+      - sh
+      - -c
+      - corepack enable && corepack prepare pnpm@latest --activate || { rm -f "$1"; exit 1; }
+      - sh
+      - "{{ nodejs_install_path.stdout | trim }}/bin/pnpm"
+    creates: "{{ nodejs_install_path.stdout | trim }}/bin/pnpm"
+  when: nodejs_install_path.rc == 0
   become: false
   tags: unix

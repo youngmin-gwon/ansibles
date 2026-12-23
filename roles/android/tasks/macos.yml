@@ -1,17 +1,10 @@
 ---
-- name: Check if android-studio-preview@canary is installed
-  ansible.builtin.command: brew list --cask android-studio-preview@canary
-  register: android_studio_preview_check
-  changed_when: false
-  failed_when: false
-  become: false
-  tags: macos
-
+# brew list 로 확인하고 brew install 하던 두 단계를 homebrew_cask 모듈 하나로 바꾼다.
+# 모듈이 설치 여부를 먼저 읽고, 없을 때만 깔고 changed 를 보고한다.
 - name: Install android-studio-preview@canary Cask
-  ansible.builtin.command: brew install --cask android-studio-preview@canary
-  when: android_studio_preview_check.rc != 0
-  register: android_studio_preview_install
-  changed_when: android_studio_preview_install.rc == 0
+  community.general.homebrew_cask:
+    name: android-studio-preview@canary
+    state: present
   become: false
   tags: macos
 
@@ -27,28 +20,23 @@
     mode: "0755"
   tags: macos
 
-- name: Check if Android CLI binary already exists in PATH
-  ansible.builtin.command: which android
-  register: android_cli_which
-  changed_when: false
-  failed_when: false
-  tags: macos
-
 # curl 대신 get_url 을 쓴다. 받는 것이 실행 파일인데 curl 판에는 chmod 가 없어서 내려받아도
 # 실행 권한이 붙지 않았다 — mode 로 함께 해결된다. force: false 가 예전 creates 와 같은
 # 역할을 해서, 파일이 이미 있으면 건드리지 않는다.
+#
+# 예전에는 먼저 which android 로 PATH 를 뒤졌다. 이 역할이 쓰는 CLI 는 늘 이 자리에 받으므로
+# 그 경로 하나만 기준으로 삼는다 — 파일이 있는지는 get_url 이 스스로 확인한다.
 - name: Download Android CLI binary
   ansible.builtin.get_url:
     url: "{{ android_cli_url }}"
     dest: "{{ ansible_facts['user_dir'] }}/.local/bin/android"
     mode: "0755"
     force: false
-  when: android_cli_which.rc != 0
   tags: macos
 
 - name: Set Android CLI binary path
   ansible.builtin.set_fact:
-    android_cli_bin: "{{ android_cli_which.stdout | trim if android_cli_which.rc == 0 else ansible_facts['user_dir'] + '/.local/bin/android' }}"
+    android_cli_bin: "{{ ansible_facts['user_dir'] }}/.local/bin/android"
   tags: macos
 
 - name: Initialize Android CLI environment
@@ -62,6 +50,8 @@
   register: android_sdk_list
   changed_when: false
   failed_when: false
+  # 상태를 읽기만 하므로 --check 에서도 실행한다. 건너뛰면 아래 set_fact 가 빈 값으로 깨진다.
+  check_mode: false
   tags: macos
 
 # `android sdk list` 는 "Installed packages:" 한 섹션만 찍고, 들여쓰인 각 줄의 첫 토큰이
@@ -90,15 +80,21 @@
   failed_when: "'not found' in sdk_install.stdout"
   tags: macos
 
-# pipefail 이 없으면 sdkmanager 가 실패해도 파이프 전체의 종료 코드는 `yes` 의 0 이라
-# 라이선스 동의가 실패한 채로 통과한다. pipefail 은 POSIX sh 에 없어 bash 를 지정한다.
-- name: Accept Android SDK licenses (Idempotent)
-  ansible.builtin.shell: |
-    set -o pipefail
-    yes | {{ android_sdk_root }}/cmdline-tools/latest/bin/sdkmanager --licenses
-  args:
-    executable: /bin/bash
+# 예전에는 `set -o pipefail; yes | sdkmanager --licenses` 였다. sdkmanager 가 끝나면 yes 가
+# 닫힌 파이프에 쓰다 SIGPIPE(141)로 죽고, pipefail 이 그 141 을 파이프 전체의 결과로 삼아
+# 동의가 성공해도 실패로 보고했다. pipefail 을 빼면 반대로 sdkmanager 의 실패가 가려진다.
+# 파이프 없이 "y" 를 넉넉히 표준 입력으로 넘기면 sdkmanager 의 종료 코드만 남는다
+# (라이선스는 열 개 남짓이고, 남는 입력은 읽지 않고 버린다).
+#
+# creates: 기본 라이선스 파일이 생겼으면 이미 동의한 것으로 보고 건너뛴다.
+- name: Accept Android SDK licenses
+  ansible.builtin.command:
+    argv:
+      - "{{ android_sdk_root }}/cmdline-tools/latest/bin/sdkmanager"
+      - --licenses
+    stdin: '{{ (["y"] * 50) | join("\n") }}'
     creates: "{{ android_sdk_root }}/licenses/android-sdk-license"
+  become: false
   tags: macos
 
 - name: Ensure shell configuration files exist

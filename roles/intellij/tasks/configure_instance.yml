@@ -95,6 +95,8 @@
     executable: /bin/bash
   register: jetbrains_plugin_scan
   changed_when: false
+  # 디스크를 읽기만 하므로 --check 에서도 실행한다. 건너뛰면 아래 색인이 빈 값으로 깨진다.
+  check_mode: false
   become: false
   tags: unix
 

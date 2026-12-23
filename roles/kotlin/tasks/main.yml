@@ -3,6 +3,8 @@
   ansible.builtin.command: mise latest kotlin
   register: kotlin_latest
   changed_when: false
+  # 상태를 읽기만 하므로 --check 에서도 실행한다. 건너뛰면 뒤의 버전이 빈 값이 된다.
+  check_mode: false
   become: false
   tags: unix
 
@@ -11,6 +13,7 @@
   register: kotlin_list
   changed_when: false
   failed_when: false
+  check_mode: false
   become: false
   tags: unix
 
