@@ -46,7 +46,4 @@ packages_casks:
 
 # App Store 앱 ID(mas).
 packages_app_store:
-  - 899247664 # TestFlight
-  - 1450874784 # Transporter
   - 937984704 # Amphetamine
-  - 1437138382 # WhatFont
