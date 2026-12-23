@@ -73,6 +73,14 @@ def reload():
     time.sleep(3)
 
 
+def not_loaded(files):
+    """설정에는 있는데 HA 가 아직 켜지 않은 기능. 처음 쓰는 기능은 다시 불러오기로 켜지지 않는다."""
+    text = "\n".join(files)
+    used = set(re.findall(r"^([a-z_]+):", text, re.M)) | set(re.findall(r"^ *- platform: *([a-z_]+)", text, re.M))
+    loaded = {part for name in api("GET", "config")["components"] for part in name.split(".")}
+    return sorted(used - {"homeassistant"} - loaded)
+
+
 def main():
     wanted = {os.path.join(TARGET, name): text for name, text in json.load(sys.stdin).items()}
     config = read(CONFIG)
@@ -89,8 +97,9 @@ def main():
 
     before = {path: read(path) for path in wanted}
     changes = {path: text for path, text in wanted.items() if before[path] != text}
+    restart = not_loaded(text for path, text in wanted.items() if text and path != CONFIG)
     if sys.argv[1] == "plan" or not changes:
-        json.dump({"changes": sorted(changes)}, sys.stdout)
+        json.dump({"changes": sorted(changes), "restart": restart}, sys.stdout)
         return
 
     # SSH 가 끊겨도 반쯤 바뀐 채로 두지 않는다.

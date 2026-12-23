@@ -119,3 +119,16 @@
          if homeassistant_config_applied.stdout | default('') | length > 0 else [] }}
   when: homeassistant_config_broken | length > 0
   tags: always
+
+# 재시작하면 집 안 기기가 잠시 끊기므로 플레이북이 하지 않는다. 재시작할 때까지 매번 알린다.
+- name: Say that Home Assistant needs a restart
+  ansible.builtin.debug:
+    msg: >-
+      HA 를 한 번 재시작해야 켜지는 기능이 있습니다: {{ homeassistant_config_restart | join(', ') }}.
+      개발자 도구 > YAML 에서 재시작하세요.
+  vars:
+    homeassistant_config_restart: >-
+      {{ (homeassistant_config_plan.stdout | from_json).restart
+         if homeassistant_config_plan.rc | default(1) == 0 else [] }}
+  when: homeassistant_config_restart | length > 0
+  tags: always
