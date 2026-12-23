@@ -6,8 +6,12 @@ xcode_bundle_identifier_prefix: "dev.youngmin"
 #
 #   비움     Xcode 가 하나라도 있으면 그대로 둔다. 하나도 없을 때만 최신을 깐다. xcodes select 로
 #            고른 버전도 건드리지 않는다.
-#   "26.2"   그 버전이 없으면 깔고, 그 버전을 고른다. 정식 버전만 적는다(베타는 xcodes 로 직접).
-xcode_version: ""
+#   "27.3"   그 버전이 없으면 깔고, 그 버전을 고른다. 정식 버전만 적는다(베타는 xcodes 로 직접).
+#
+# 버전을 올릴 때는 아래 최소 macOS 도 함께 고친다(https://xcodereleases.com 에 둘 다 나온다). xcodes 는
+# macOS 가 낮아도 경고만 하고 받아서, 다 받은 뒤에야 열리지 않는 것을 알게 된다. 비우면 확인하지 않는다.
+xcode_version: "27.3"
+xcode_minimum_macos: "26.6"
 
 # 이 플랫폼의 시뮬레이터 런타임이 없으면 받는다(iOS 는 8GB 안팎). Xcode 15 부터는 이것이 없으면
 # iOS 빌드도 되지 않는다. simctl 과 xcodebuild -downloadPlatform 이 쓰는 이름과 SDK 이름의 짝.

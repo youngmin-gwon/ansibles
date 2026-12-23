@@ -9,6 +9,8 @@ argument_specs:
         type: str
       xcode_version:
         type: str
+      xcode_minimum_macos:
+        type: str
       xcode_platforms:
         type: list
         elements: dict
