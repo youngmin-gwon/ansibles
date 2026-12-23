@@ -99,6 +99,19 @@ Xcode 초기 설정 같은 관리자 작업입니다.
 
 Ansible Vault 는 쓰지 않으므로 `-J`/`--ask-vault-pass` 는 필요 없습니다.
 
+## 여러 역할이 함께 쓰는 역할
+
+| 역할 | 하는 일 |
+|---|---|
+| `launch_agent` | LaunchAgent 하나를 씁니다. plist 내용을 데이터로 받아 쓰고, 바뀌었거나 launchd 에 올라가 있지 않을 때만 다시 올립니다. 백업·자동 시작·업데이트·git 의 키 로더가 씁니다 |
+| `mise_tool` | mise 런타임 하나를 맞춥니다. 요청한 버전의 최신을 깔고 `~/.tool-versions` 에 고정한 뒤, 어떤 설정도 쓰지 않는 옛 버전을 지웁니다(`mise prune`). 다른 프로젝트가 고정한 버전은 남깁니다. java·kotlin·nodejs·flutter 가 씁니다 |
+
+## 버전 올리기와 검사
+
+- GitHub Actions 가 push 와 PR 마다 ansible-lint, 플레이북 문법 검사, 스크립트 shellcheck 를 돌립니다.
+- 못 박아 둔 버전(Ansible collection, ansible-core, Vaultwarden 이미지, Actions)은 Renovate 가
+  매주 월요일 PR 로 알립니다(`renovate.json`). 저장소에 Renovate GitHub 앱을 한 번 설치해야 합니다.
+
 ## 비밀값
 
 비밀값은 저장소에 두지 않습니다. 원본은 Vaultwarden 금고에 있고, **플레이북은 금고를
@@ -179,10 +192,12 @@ bar_token: "{{ lookup('secret', 'bar_token', required=true) }}"       # 없으�
 | `power` | `pmset` 으로 잠자기 끔(sleep 0), 정전 뒤 자동 켜짐(autorestart 1), Wake on LAN(womp 1). 다른 값만 바꿉니다 |
 | `remote_access` | RustDesk 를 깔고, 원격 로그인(sshd)은 꺼 둡니다. 필요할 때만 `remote_access_ssh_enabled: true` |
 | `docker` · `vaultwarden` | colima 와 Vaultwarden 컨테이너 |
-| `vaultwarden_backup` | Vaultwarden 데이터를 매일 04:30 과 로그인 때 iCloud Drive 의 `Backups/Vaultwarden` 에 백업(최근 30개) |
+| `notify` | 아래 스크립트가 실패하면 Home Assistant 를 거쳐 휴대폰(`notify.notify`)과 HA 화면 알림으로 알립니다. HA 에 자동화 "Mac mini 알림 (ansibles)" 를 직접 만들어 넣습니다. webhook id 는 이 Mac 에만 있습니다(`~/Library/Application Support/notify`) |
+| `homebrew_upgrade` | 매주 월요일 05:00 에 Homebrew formula 를 올립니다. 앱(cask)은 올리지 않고 새 버전이 생기면 알리기만 합니다 — UTM 을 올리면 HA VM 이 꺼지기 때문입니다 |
+| `vaultwarden_backup` | Vaultwarden 데이터를 매일 04:30 과 로그인 때 iCloud Drive 의 `Backups/Vaultwarden` 에 백업(최근 30개). 묶은 뒤 다시 풀어 DB 무결성 검사를 통과해야 백업으로 남깁니다 |
 | `autostart` | 로그인 때 colima·Home Assistant VM·BlueBubbles 를 켜고, 5분마다 살아 있는지 봅니다 |
 | `utm` | Home Assistant VM 을 화면 없이(창 없이) 돌리고 시리얼 콘솔(pty)을 두며, Zigbee 동글 같은 USB 장치(`homeassistant_vm_usb_devices`)를 VM 에 붙입니다. 창을 다 닫아도 UTM 이 끝나지 않게 합니다. 설정을 바꿀 게 있으면 HA 를 SSH 로 정상 종료(`ha host shutdown`) → 변경 → 다시 시작합니다(이미 맞으면 건드리지 않음). 재부팅 뒤 USB 를 다시 붙이는 것은 `autostart` 가 5분마다 합니다. 블루투스는 Mac 내장 칩(PCIe)이라 VM 에 넘길 수 없습니다 — ESPHome Bluetooth Proxy 나 USB 블루투스 동글을 씁니다 |
-| `homeassistant_backup` | HA 가 만든 백업을 매일 06:00 과 로그인 때 SSH 로 받아 iCloud Drive 의 `Backups/HomeAssistant` 에 둡니다(최근 14개) |
+| `homeassistant_backup` | HA 가 만든 백업을 매일 06:00 과 로그인 때 SSH 로 받아 iCloud Drive 의 `Backups/HomeAssistant` 에 둡니다(최근 14개). 크기와 tar 로 끝까지 읽히는지 확인합니다 |
 
 `power`, sshd 켜고 끄기, cask 지우기는 관리자 권한이 필요합니다(`privileged` 태그, `-K`).
 `--skip-tags privileged` 로 돌리면 이 셋은 건너뜁니다.
@@ -223,7 +238,7 @@ screen /dev/ttysNNN    # 나가기: Ctrl-A 후 K
 화면이 다시 필요하면 UTM 에서 Display 를 더하고 `group_vars/home_lab/main.yml` 의 `headless` 를
 `false` 로 바꿉니다(그대로 두면 다음 실행이 다시 지웁니다).
 
-로그: `~/Library/Logs/vaultwarden-backup/`, `~/Library/Logs/homeassistant-backup/`, `~/Library/Logs/autostart/`
+로그: `~/Library/Logs/vaultwarden-backup/`, `~/Library/Logs/homeassistant-backup/`, `~/Library/Logs/homebrew-upgrade/`, `~/Library/Logs/autostart/`
 
 ## 재부팅 뒤 자동 시작 (autostart)
 
