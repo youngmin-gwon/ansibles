@@ -10,14 +10,28 @@
   changed_when: false
   # 읽기만 하므로 --check 에서도 돈다. 건너뛰면 뒤의 판단이 빈 값으로 어긋난다.
   check_mode: false
-  failed_when: mise_tool_latest.rc != 0 or mise_tool_latest.stdout | trim | length == 0
+  # --check 에서는 mise 자체가 아직 없을 수 있다. 그때는 바로 아래에서 끝낸다.
+  failed_when: >-
+    not ansible_check_mode
+    and (mise_tool_latest.rc != 0 or mise_tool_latest.stdout | trim | length == 0)
   become: false
   tags: always
 
 - name: Remember the version | {{ mise_tool_name }}
   ansible.builtin.set_fact:
-    mise_tool_resolved: "{{ mise_tool_latest.stdout | trim }}"
+    mise_tool_resolved: "{{ mise_tool_latest.stdout | default('') | trim }}"
   tags: always
+
+- name: Stop the check run before mise exists | {{ mise_tool_name }}
+  when: mise_tool_resolved | length == 0
+  tags: always
+  block:
+    - name: Say what a real run would do | {{ mise_tool_name }}
+      ansible.builtin.debug:
+        msg: mise 가 아직 없습니다. 실제 실행은 mise 를 깔고 {{ mise_tool_name }} 을 설치합니다.
+
+    - name: End this role for the check run | {{ mise_tool_name }}
+      ansible.builtin.meta: end_role
 
 - name: Check whether that version is installed | {{ mise_tool_name }}
   ansible.builtin.command:

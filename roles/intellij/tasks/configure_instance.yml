@@ -120,6 +120,8 @@
       pluginXMLIds: "{{ jetbrains_plugins }}"
   register: jetbrains_plugin_compatible
   changed_when: false
+  # 묻기만 하므로 --check 에서도 돈다. 건너뛰면 아래 비교가 깨진다.
+  check_mode: false
   when: jetbrains_plugins | default([]) | length > 0
   become: false
   tags: unix
@@ -154,6 +156,7 @@
     label: "{{ item.pluginXmlId }} {{ item.version }}"
   register: jetbrains_plugin_artifacts
   changed_when: false
+  check_mode: false
   become: false
   tags: unix
 
@@ -171,68 +174,83 @@
     label: "{{ item.item.pluginXmlId }}"
   tags: unix
 
-# /tmp 는 모두가 쓸 수 있는 자리라, 예측 가능한 이름으로 내려받으면 다른 사용자가 먼저
-# 같은 이름의 심링크를 만들어 둘 여지가 있다. 소유자만 들어갈 수 있는 곳에 받는다.
-- name: Ensure the plugin download directory exists
-  ansible.builtin.file:
-    path: "{{ jetbrains_download_directory }}"
-    state: directory
-    mode: "0700"
-  when: jetbrains_plugins_to_install | length > 0
-  become: false
+- name: Show which plugins a real run would install or update
+  ansible.builtin.debug:
+    msg: "{{ jetbrains_plugin_downloads | map(attribute='id') | join(', ') }}"
+  when:
+    - ansible_check_mode
+    - jetbrains_plugin_downloads | length > 0
   tags: unix
 
-- name: Download the compatible plugin builds
-  ansible.builtin.get_url:
-    url: "https://plugins.jetbrains.com/plugin/download?rel=true&updateId={{ item.update_id }}"
-    dest: "{{ jetbrains_download_directory }}/{{ item.update_id }}"
-    mode: "0644"
-  loop: "{{ jetbrains_plugin_downloads | default([]) }}"
-  loop_control:
-    label: "{{ item.id }} {{ item.version }}"
-  become: false
+# --check 에서는 받은 파일이 없어 풀 것도 없다.
+- name: Install the plugins
+  when:
+    - not ansible_check_mode
+    - jetbrains_plugin_downloads | length > 0
   tags: unix
+  block:
+    # /tmp 는 모두가 쓸 수 있는 자리라, 예측 가능한 이름으로 내려받으면 다른 사용자가 먼저
+    # 같은 이름의 심링크를 만들어 둘 여지가 있다. 소유자만 들어갈 수 있는 곳에 받는다.
+    - name: Ensure the plugin download directory exists
+      ansible.builtin.file:
+        path: "{{ jetbrains_download_directory }}"
+        state: directory
+        mode: "0700"
+      when: jetbrains_plugins_to_install | length > 0
+      become: false
+      tags: unix
 
-# 갱신일 때 옛 빌드가 남으면 IDE 가 두 버전을 한꺼번에 읽는다. 먼저 치운다.
-- name: Remove the superseded plugin
-  ansible.builtin.file:
-    path: "{{ item.installed_path }}"
-    state: absent
-  loop: "{{ jetbrains_plugin_downloads | default([]) | rejectattr('installed_path', 'equalto', '') | list }}"
-  loop_control:
-    label: "{{ item.id }}"
-  become: false
-  tags: unix
+    - name: Download the compatible plugin builds
+      ansible.builtin.get_url:
+        url: "https://plugins.jetbrains.com/plugin/download?rel=true&updateId={{ item.update_id }}"
+        dest: "{{ jetbrains_download_directory }}/{{ item.update_id }}"
+        mode: "0644"
+      loop: "{{ jetbrains_plugin_downloads | default([]) }}"
+      loop_control:
+        label: "{{ item.id }} {{ item.version }}"
+      become: false
+      tags: unix
 
-- name: Unpack the directory-shaped plugins
-  ansible.builtin.unarchive:
-    src: "{{ jetbrains_download_directory }}/{{ item.update_id }}"
-    dest: "{{ jetbrains_dir }}/plugins"
-    remote_src: true
-  loop: "{{ jetbrains_plugin_downloads | default([]) | rejectattr('is_jar') | list }}"
-  loop_control:
-    label: "{{ item.id }} {{ item.version }}"
-  become: false
-  tags: unix
+    # 갱신일 때 옛 빌드가 남으면 IDE 가 두 버전을 한꺼번에 읽는다. 먼저 치운다.
+    - name: Remove the superseded plugin
+      ansible.builtin.file:
+        path: "{{ item.installed_path }}"
+        state: absent
+      loop: "{{ jetbrains_plugin_downloads | default([]) | rejectattr('installed_path', 'equalto', '') | list }}"
+      loop_control:
+        label: "{{ item.id }}"
+      become: false
+      tags: unix
 
-- name: Put the single-jar plugins in place
-  ansible.builtin.copy:
-    src: "{{ jetbrains_download_directory }}/{{ item.update_id }}"
-    dest: "{{ jetbrains_dir }}/plugins/{{ item.id }}.jar"
-    mode: "0644"
-    remote_src: true
-  loop: "{{ jetbrains_plugin_downloads | default([]) | selectattr('is_jar') | list }}"
-  loop_control:
-    label: "{{ item.id }} {{ item.version }}"
-  become: false
-  tags: unix
+    - name: Unpack the directory-shaped plugins
+      ansible.builtin.unarchive:
+        src: "{{ jetbrains_download_directory }}/{{ item.update_id }}"
+        dest: "{{ jetbrains_dir }}/plugins"
+        remote_src: true
+      loop: "{{ jetbrains_plugin_downloads | default([]) | rejectattr('is_jar') | list }}"
+      loop_control:
+        label: "{{ item.id }} {{ item.version }}"
+      become: false
+      tags: unix
 
-- name: Clean up the downloaded plugin archives
-  ansible.builtin.file:
-    path: "{{ jetbrains_download_directory }}/{{ item.update_id }}"
-    state: absent
-  loop: "{{ jetbrains_plugin_downloads | default([]) }}"
-  loop_control:
-    label: "{{ item.id }}"
-  become: false
-  tags: unix
+    - name: Put the single-jar plugins in place
+      ansible.builtin.copy:
+        src: "{{ jetbrains_download_directory }}/{{ item.update_id }}"
+        dest: "{{ jetbrains_dir }}/plugins/{{ item.id }}.jar"
+        mode: "0644"
+        remote_src: true
+      loop: "{{ jetbrains_plugin_downloads | default([]) | selectattr('is_jar') | list }}"
+      loop_control:
+        label: "{{ item.id }} {{ item.version }}"
+      become: false
+      tags: unix
+
+    - name: Clean up the downloaded plugin archives
+      ansible.builtin.file:
+        path: "{{ jetbrains_download_directory }}/{{ item.update_id }}"
+        state: absent
+      loop: "{{ jetbrains_plugin_downloads | default([]) }}"
+      loop_control:
+        label: "{{ item.id }}"
+      become: false
+      tags: unix

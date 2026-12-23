@@ -10,6 +10,8 @@
   changed_when: false
   # 상태를 읽기만 하므로 --check 에서도 실행한다. 건너뛰면 아래 목록 비교가 깨진다.
   check_mode: false
+  # --check 에서는 앱이 아직 없을 수 있다.
+  failed_when: installed_extensions.rc != 0 and not ansible_check_mode
   tags:
     - macos
     - unix
@@ -26,7 +28,7 @@
 - name: Install missing extensions
   ansible.builtin.command:
     cmd: antigravity-ide --install-extension "{{ item }}"
-  loop: "{{ antigravity_extensions | difference(installed_extensions.stdout_lines) }}"
+  loop: "{{ antigravity_extensions | difference(installed_extensions.stdout_lines | default([])) }}"
   register: install_result
   changed_when: "'was successfully installed' in install_result.stdout"
   failed_when: "'Failed Installing Extensions' in install_result.stdout"
