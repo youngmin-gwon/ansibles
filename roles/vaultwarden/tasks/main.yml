@@ -101,8 +101,10 @@
     image: "{{ vaultwarden_image }}"
     state: started
     restart_policy: unless-stopped
+    # 이 기계 안에서만 연다. 주소를 빼면 0.0.0.0 이 되어 LAN 에서 암호화 없는 HTTP 로 들어올 수
+    # 있다. 밖에서는 tailscale serve(HTTPS)로만 들어온다.
     ports:
-      - "{{ vaultwarden_host_port }}:8080"
+      - "127.0.0.1:{{ vaultwarden_host_port }}:8080"
     volumes:
       - "{{ vaultwarden_data_directory }}:/data"
     env: "{{ vaultwarden_base_environment | combine(vaultwarden_optional_environment) }}"
