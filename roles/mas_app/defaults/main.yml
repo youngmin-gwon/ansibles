@@ -1,12 +1,11 @@
 ---
-# App Store 앱을 맞추는 공용 역할. packages·xcode 가 include_role 로 부른다.
+# App Store 앱을 맞추는 공용 역할. packages 가 include_role 로 부른다. Xcode 는 여기서 깔지
+# 않는다(roles/xcode).
 #
 # mas 는 설치할 때 root 를 요구한다. 사용자로 돌리면 스스로 암호를 묻는데, Ansible 안에서는
 # 대답할 사람이 없다. 그래서 목록은 사용자로 읽고, 없는 앱이 있을 때만 root 로 설치한다.
 # App Store 앱에 미리 로그인해 있어야 한다(mas 가 대신 로그인하지 못한다).
 
 # App Store 앱 ID 목록.
+# 설치하지 못하면 멈추지 않고, 무엇을 손으로 깔아야 하는지 알리고 넘어간다.
 mas_app_ids: []
-
-# 설치하지 못하면 플레이를 멈출지. false 면 무엇을 손으로 깔아야 하는지 알리고 넘어간다.
-mas_app_required: false

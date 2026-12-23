@@ -9,50 +9,46 @@
   check_mode: false
   tags: macos
 
-# xcodes 는 packages 역할의 packages_formulae 가 깐다(같은 플레이에서 먼저 돈다).
-# 예전에는 여기서도 which + brew install 로 한 번 더 깔았다. 한 패키지를 두 곳에서
-# 선언하면 어느 쪽이 기준인지 흐려진다.
-
+# Xcode 는 xcodes 로만 깐다(버전을 골라 여러 개 둘 수 있다). xcodes 는 packages 역할이 깐다.
+# App Store 판을 함께 두면 저절로 올라가 어느 것이 기준인지 흐려진다.
 - name: Find installed Xcode applications
   ansible.builtin.find:
-    paths: /Applications
+    paths: "{{ xcode_applications_directory }}"
     patterns: ["Xcode.app", "Xcode-*.app", "Xcode_*.app"]
     file_type: directory
   register: found_xcode_apps
   become: false
   tags: macos
 
-- name: Install Xcode via App Store (mas) if not found
-  ansible.builtin.include_role:
-    name: mas_app
-  vars:
-    mas_app_ids: [497799835]
-    mas_app_required: true
-  when:
-    - found_xcode_apps.matched == 0
+# 받으려면 Apple 계정 암호와 2단계 인증을 사람이 넣어야 한다. 암호를 저장해 두고 대신 넣지 않는다.
+# 나머지 설정은 Xcode 없이도 되므로 멈추지 않는다.
+- name: Say how to install Xcode when there is none
+  ansible.builtin.debug:
+    msg: >-
+      Xcode 가 없습니다. 새 터미널에서 `xcodes install --latest` 로 깐 뒤 다시 실행하면 선택과
+      라이선스 동의까지 맞춥니다.
+  when: found_xcode_apps.matched == 0
   tags: macos
 
-- name: Set latest Xcode path fact (when Xcode was already installed)
+# 고른 Xcode 가 있으면 그대로 둔다. xcodes select 로 일부러 고른 버전일 수 있다. 명령줄 도구를
+# 가리키거나 지워진 Xcode 를 가리킬 때만 가장 새 것으로 맞춘다.
+- name: Work out whether a usable Xcode is selected
   ansible.builtin.set_fact:
-    latest_xcode_path: "{{ found_xcode_apps.files | map(attribute='path') | list | sort | last }}"
+    xcode_newest_name: "{{ xcode_paths | map('basename') | community.general.version_sort | last | default('') }}"
+    xcode_is_selected: >-
+      {{ (current_xcode_select_path.stdout | default('') | regex_replace('/Contents/Developer/?$', '')) in xcode_paths }}
+  vars:
+    xcode_paths: "{{ found_xcode_apps.files | map(attribute='path') | list }}"
+  tags: always
+
+- name: Select the newest Xcode when none is selected
+  ansible.builtin.command:
+    argv: [xcode-select, -s, "{{ xcode_applications_directory }}/{{ xcode_newest_name }}/Contents/Developer"]
   when:
     - found_xcode_apps.matched > 0
-  tags: macos
-
-- name: Set latest Xcode path fact (when Xcode was newly installed via mas)
-  ansible.builtin.set_fact:
-    latest_xcode_path: "/Applications/Xcode.app"
-  when:
-    - found_xcode_apps.matched == 0
-  tags: macos
-
-- name: Ensure Xcode developer directory is set to the latest Xcode
-  ansible.builtin.command: "xcode-select -s {{ latest_xcode_path }}/Contents/Developer"
+    - not xcode_is_selected | bool
+  changed_when: true
   become: true
-  when:
-    - current_xcode_select_path.stdout | default('') != (latest_xcode_path ~ '/Contents/Developer')
-  register: xcode_select_switch
-  changed_when: xcode_select_switch.rc == 0
   tags: privileged
 
 # 예전에는 매 실행 동의하고 changed_when: false 로 덮었다. -license check 는 이미 동의했으면
@@ -60,6 +56,7 @@
 - name: Check whether the Xcode license is accepted
   ansible.builtin.command: xcodebuild -license check
   register: xcode_license_check
+  when: found_xcode_apps.matched > 0
   changed_when: false
   failed_when: false
   check_mode: false
@@ -69,6 +66,7 @@
 - name: Ensure Xcode license is accepted
   ansible.builtin.command: xcodebuild -license accept
   when:
+    - xcode_license_check is not skipped
     - xcode_license_check.rc != 0
   changed_when: true
   become: true

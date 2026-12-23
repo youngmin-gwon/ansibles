@@ -46,7 +46,7 @@ Python 은 macOS 가 그 병을 빌드한 버전보다 오래되면 표준 라�
 | 플레이 | 대상 | 역할 |
 |---|---|---|
 | 공통 | 모든 기기 | OS 설정, Homebrew 와 일반 CLI 도구(tmux, tree, ncdu, wget, coreutils, tlrc), zsh, 터미널 도구, tailscale, github, git, repository |
-| dev | `dev` 그룹 | 앱 목록, Claude Code(공식 설치본), Antigravity, 언어 도구(mise), Xcode, Android(Android CLI). iOS 의존성은 Swift Package Manager 로 받고 CocoaPods 는 두지 않습니다 |
+| dev | `dev` 그룹 | 앱 목록, Claude Code(공식 설치본), Antigravity, 언어 도구(mise), Xcode(`xcodes` 로 직접 설치), Android(Android CLI). iOS 의존성은 Swift Package Manager 로 받고 CocoaPods 는 두지 않습니다 |
 | home_lab | `home_lab` 그룹 | Docker, Vaultwarden, 자동 시작 등 |
 
 홈랩에만 해당하는 값(포트, 내보낼 서비스, 자동 시작 목록)은

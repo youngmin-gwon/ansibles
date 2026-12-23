@@ -1,3 +1,5 @@
 ---
 xcode_userdata_directory: "{{ home_path }}/Library/Developer/Xcode/UserData"
 xcode_bundle_identifier_prefix: "dev.youngmin"
+# Xcode 를 찾는 곳. xcodes 가 여기에 Xcode-<버전>.app 으로 깐다.
+xcode_applications_directory: /Applications

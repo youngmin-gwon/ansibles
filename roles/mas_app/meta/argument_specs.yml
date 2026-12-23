@@ -7,5 +7,3 @@ argument_specs:
         type: list
         elements: int
         required: true
-      mas_app_required:
-        type: bool
