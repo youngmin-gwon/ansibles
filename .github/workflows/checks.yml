@@ -1,4 +1,4 @@
-name: ansible-lint
+name: checks
 on:
   pull_request:
     branches: ["main", "stable", "release/v*"]
@@ -15,3 +15,30 @@ jobs:
       # Run ansible-lint
       - name: Run ansible-lint
         uses: ansible/ansible-lint@v26.6.0
+
+  # 플레이북이 읽히는지(문법·역할·include 경로) 본다. 실제 실행은 macOS 에서만 한다.
+  syntax:
+    name: Playbook syntax
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6.0.1
+
+      # bootstrap 과 같은 방법으로: uv 가 pyproject·uv.lock 대로 Python 과 Ansible 을 맞춘다.
+      - name: Install uv
+        run: pipx install uv
+
+      - name: Install the pinned collections
+        run: uv run ansible-galaxy collection install -r requirements.yml
+
+      - name: Check the playbook syntax
+        run: uv run ansible-playbook site.yml --syntax-check
+
+  # launchd 가 부르는 스크립트와 bootstrap. 실패해도 조용히 로그에만 남는 곳이라 미리 거른다.
+  shellcheck:
+    name: Shell scripts
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6.0.1
+
+      - name: Run shellcheck
+        run: shellcheck bootstrap roles/*/files/*.sh
