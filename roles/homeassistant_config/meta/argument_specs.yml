@@ -1,0 +1,12 @@
+---
+argument_specs:
+  main:
+    short_description: Apply Home Assistant packages from a private repository, checked before they go live
+    options:
+      homeassistant_config_repository:
+        type: str
+      homeassistant_config_path:
+        type: str
+      homeassistant_config_ssh:
+        type: list
+        elements: str

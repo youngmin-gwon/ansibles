@@ -1,0 +1,12 @@
+---
+# Home Assistant 의 자동화·템플릿을 코드로 맞춘다. 내용은 집 안 사정이 드러나므로 공개된 이
+# 저장소가 아니라 비공개 저장소에 두고, 여기에는 올리는 방법만 있다.
+#
+#   ~/homeassistant-config/packages/*.yaml ──SSH──▶ HA 의 /config/ansibles/*.yaml
+#
+# HA 화면에서 만든 자동화(automations.yaml)와 기기·연동은 건드리지 않는다.
+homeassistant_config_repository: git@github.com:youngmin-gwon/homeassistant-config.git
+homeassistant_config_path: "{{ home_path }}/homeassistant-config"
+
+# HA 에 들어가는 방법(SSH 앱). homeassistant_backup 역할이 만든 키를 쓴다.
+homeassistant_config_ssh: "{{ homeassistant_vm_ssh }}"

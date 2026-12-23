@@ -1,0 +1,121 @@
+---
+- name: Look for the Home Assistant configuration repository
+  ansible.builtin.stat:
+    path: "{{ homeassistant_config_path }}/.git"
+  register: homeassistant_config_checkout
+  become: false
+  tags: always
+
+# 이미 있으면 건드리지 않는다. 고치던 것을 덮지 않고, 여기 있는 그대로 올린다.
+- name: Clone the Home Assistant configuration repository
+  ansible.builtin.git:
+    repo: "{{ homeassistant_config_repository }}"
+    dest: "{{ homeassistant_config_path }}"
+    version: main
+    update: false
+  when: not homeassistant_config_checkout.stat.exists
+  become: false
+  tags: always
+
+- name: Find the packages
+  ansible.builtin.find:
+    paths: "{{ homeassistant_config_path }}/packages"
+    patterns: "*.yaml"
+  register: homeassistant_config_files
+  become: false
+  tags: always
+
+# 폴더가 비어 보이면 HA 에 있는 것을 모두 지우게 된다. 잘못 받은 것으로 보고 멈춘다.
+- name: Check the packages before touching Home Assistant
+  ansible.builtin.assert:
+    that:
+      - homeassistant_config_files.files | length > 0
+      - >-
+        homeassistant_config_files.files | map(attribute='path') | map('basename')
+        | reject('match', '^[a-z0-9_]+[.]yaml$') | list | length == 0
+    fail_msg: >-
+      {{ homeassistant_config_path }}/packages 에 yaml 이 없거나, 이름에 영어 소문자·숫자·밑줄이 아닌
+      글자가 있습니다.
+    quiet: true
+  when: homeassistant_config_checkout.stat.exists or not ansible_check_mode
+  tags: always
+
+# 무엇이 다른지 읽기만 한다(files/apply.py). 파일 내용은 명령줄이 아니라 표준 입력으로 넘긴다.
+- name: Compare the packages with Home Assistant
+  ansible.builtin.command:
+    argv: "{{ homeassistant_config_ssh + [homeassistant_config_remote ~ ' plan'] }}"
+    stdin: "{{ homeassistant_config_content | to_json }}"
+  vars: &homeassistant_config_vars
+    homeassistant_config_remote: >-
+      sudo -n python3 -I -c {{ lookup('ansible.builtin.file', 'apply.py') | quote }}
+    homeassistant_config_paths: "{{ homeassistant_config_files.files | map(attribute='path') | sort }}"
+    homeassistant_config_content: >-
+      {{ dict(homeassistant_config_paths | map('basename')
+              | zip(query('ansible.builtin.file', *homeassistant_config_paths, rstrip=False))) }}
+  register: homeassistant_config_plan
+  when: homeassistant_config_files.files | length > 0
+  changed_when: false
+  # 실패하면 명령줄에 든 스크립트가 통째로 찍혀 원인이 묻힌다. 원인만 아래에서 따로 보인다.
+  failed_when: false
+  check_mode: false
+  become: false
+  tags: always
+
+- name: Stop when the comparison failed
+  ansible.builtin.fail:
+    msg: "{{ homeassistant_config_plan.stderr_lines }}"
+  # ssh 가 HA 에 닿지 못하면 255 다. 그때는 아래에서 알리고 넘어간다.
+  when: homeassistant_config_plan.rc | default(0) not in [0, 255]
+  tags: always
+
+- name: Warn that Home Assistant could not be reached
+  ansible.builtin.debug:
+    msg: >-
+      Home Assistant 에 SSH 로 들어가지 못해 설정을 맞추지 못했습니다. HA 가 켜진 뒤 다시 실행하세요.
+  when: homeassistant_config_plan.rc | default(0) == 255
+  tags: always
+
+- name: Work out what would change in Home Assistant
+  ansible.builtin.set_fact:
+    homeassistant_config_changes: >-
+      {{ (homeassistant_config_plan.stdout | from_json).changes
+         if homeassistant_config_plan.rc | default(1) == 0 else [] }}
+  tags: always
+
+- name: Say what would change in Home Assistant
+  ansible.builtin.debug:
+    msg: "{{ homeassistant_config_changes }}"
+  when:
+    - ansible_check_mode
+    - homeassistant_config_changes | length > 0
+  changed_when: true
+  tags: always
+
+# HA 가 설정을 검사해 틀리면 스스로 되돌리고 실패한다. 재시작하지 않고 다시 불러온다.
+- name: Apply the packages to Home Assistant
+  ansible.builtin.command:
+    argv: "{{ homeassistant_config_ssh + [homeassistant_config_remote ~ ' apply'] }}"
+    stdin: "{{ homeassistant_config_content | to_json }}"
+  vars: *homeassistant_config_vars
+  register: homeassistant_config_applied
+  when: homeassistant_config_changes | length > 0
+  changed_when: homeassistant_config_applied.rc == 0
+  failed_when: false
+  become: false
+  tags: always
+
+- name: Stop when Home Assistant rejected the packages
+  ansible.builtin.fail:
+    msg: "{{ homeassistant_config_applied.stderr_lines }}"
+  when: homeassistant_config_applied.rc | default(0) != 0
+  tags: always
+
+- name: Warn about automations that point at missing devices
+  ansible.builtin.debug:
+    msg: "불러오지 못한 자동화가 있습니다: {{ homeassistant_config_broken | join(', ') }}"
+  vars:
+    homeassistant_config_broken: >-
+      {{ (homeassistant_config_applied.stdout | from_json).broken | default([])
+         if homeassistant_config_applied.stdout | default('') | length > 0 else [] }}
+  when: homeassistant_config_broken | length > 0
+  tags: always

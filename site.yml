@@ -94,6 +94,8 @@
     # HA 백업을 VM 밖(iCloud Drive)으로. VM 을 띄우는 autostart 다음. HA 에 들어가는 SSH 키를
     # 만들므로, 그 키로 HA 를 끄는 utm 보다 먼저.
     - { role: homeassistant_backup, tags: homeassistant_backup }
+    # HA 의 자동화를 비공개 저장소의 내용대로. 위에서 만든 SSH 키를 쓰고, HA 를 끌 수 있는 utm 보다 먼저.
+    - { role: homeassistant_config, tags: homeassistant_config }
     # UTM 은 autostart 의 utm 항목이 깐다. VM 을 화면 없이 돌리고 시리얼 콘솔을 둔다.
     - { role: utm, tags: utm }
     # 기계·HA·Vaultwarden·백업이 살아 있다고 바깥에 알린다. 볼 것이 다 선 뒤 맨 마지막에.

@@ -200,6 +200,7 @@ bar_token: "{{ lookup('secret', 'bar_token', required=true) }}"       # 없으�
 | `homebrew_upgrade` | 매주 월요일 05:00 에 Homebrew formula 를 올립니다. 앱(cask)은 올리지 않고 새 버전이 생기면 알리기만 합니다 — UTM 을 올리면 HA VM 이 꺼지기 때문입니다 |
 | `vaultwarden_backup` | Vaultwarden 데이터를 매일 04:30 과 로그인 때 iCloud Drive 의 `Backups/Vaultwarden` 에 백업(최근 30개). 묶은 뒤 다시 풀어 DB 무결성 검사를 통과하면 age 공개키로 암호화해 남깁니다. 푸는 키는 서버에 없습니다 |
 | `autostart` | 로그인 때 colima·Home Assistant VM·BlueBubbles 를 켜고, 5분마다 살아 있는지 봅니다 |
+| `homeassistant_config` | HA 의 자동화·템플릿을 비공개 저장소(`~/homeassistant-config`)의 내용대로 맞춥니다. HA 가 받아들이지 않으면 되돌리고 멈추며, HA 를 재시작하지 않습니다. HA 화면에서 만든 자동화와 기기·연동은 건드리지 않습니다 |
 | `utm` | Home Assistant VM 을 화면 없이(창 없이) 돌리고 시리얼 콘솔(pty)을 두며, Zigbee 동글 같은 USB 장치(`homeassistant_vm_usb_devices`)를 VM 에 붙입니다. 창을 다 닫아도 UTM 이 끝나지 않게 합니다. 설정을 바꿀 게 있으면 HA 를 SSH 로 정상 종료(`ha host shutdown`) → 변경 → 다시 시작합니다(이미 맞으면 건드리지 않음). 재부팅 뒤 USB 를 다시 붙이는 것은 `autostart` 가 5분마다 합니다. 블루투스는 Mac 내장 칩(PCIe)이라 VM 에 넘길 수 없습니다 — ESPHome Bluetooth Proxy 나 USB 블루투스 동글을 씁니다 |
 | `homeassistant_backup` | HA 가 만든 백업을 매일 06:00 과 로그인 때 SSH 로 받아 iCloud Drive 의 `Backups/HomeAssistant` 에 둡니다(최근 14개). 크기와 tar 로 끝까지 읽히는지 확인합니다 |
 | `heartbeat` | 5분마다 서버·HA·Vaultwarden·백업이 살아 있다고 healthchecks.io 에 알립니다. 신호가 끊기면 저쪽이 알려 주므로 서버가 통째로 죽어도 알 수 있습니다. 아래 "외부 heartbeat" |
@@ -263,8 +264,16 @@ Vaultwarden 복원
 
 Home Assistant 복원
 
-HA 설정 중 코드로 옮길 수 있는 것은 아주 적고(자동화 몇 개), 연동·기기·영역·Zigbee/Matter
-페어링은 HA 안에만 있습니다. 그래서 HA 는 백업으로 지킵니다.
+자동화·템플릿은 비공개 저장소 `homeassistant-config` 에서 `homeassistant_config` 역할이 올립니다.
+연동·기기·영역·Zigbee/Matter 페어링은 HA 안에만 있으므로 백업으로 지킵니다.
+
+자동화를 고칠 때는 `~/homeassistant-config/packages` 를 고친 뒤 적용합니다. 저장소에서 지운 자동화는
+HA 화면에 "사용할 수 없음"으로 이름만 남으니 거기서 지웁니다.
+
+```sh
+./bootstrap -K --tags homeassistant_config --check   # 바뀔 파일만 보기
+./bootstrap -K --tags homeassistant_config           # 적용
+```
 
 1. HA 에서 자동 백업을 켭니다(설정 > 시스템 > 백업, 매일, 암호화). 암호화 키는 금고와 금고 밖에 둡니다.
 2. HA 에 Advanced SSH & Web Terminal 앱을 깔고, 플레이북이 출력하는 구성(공개키 포함)을 넣습니다.
