@@ -1,24 +1,32 @@
 ---
 - name: Kill Dock
   ansible.builtin.command: killall Dock
+  register: os_settings_killall
+  # 앱이 떠 있지 않으면 killall 은 1 로 끝난다. 그건 실패가 아니고 바뀐 것도 없다.
   failed_when: false
-  changed_when: false
+  changed_when: os_settings_killall.rc == 0
   tags: macos
 
 - name: Kill Finder
   ansible.builtin.command: killall Finder
+  register: os_settings_killall
+  # 앱이 떠 있지 않으면 killall 은 1 로 끝난다. 그건 실패가 아니고 바뀐 것도 없다.
   failed_when: false
-  changed_when: false
+  changed_when: os_settings_killall.rc == 0
   tags: macos
 
 - name: Kill Transmission
   ansible.builtin.command: killall Transmission
+  register: os_settings_killall
+  # 앱이 떠 있지 않으면 killall 은 1 로 끝난다. 그건 실패가 아니고 바뀐 것도 없다.
   failed_when: false
-  changed_when: false
+  changed_when: os_settings_killall.rc == 0
   tags: macos
 
 - name: Kill Safari
   ansible.builtin.command: killall Safari
+  register: os_settings_killall
+  # 앱이 떠 있지 않으면 killall 은 1 로 끝난다. 그건 실패가 아니고 바뀐 것도 없다.
   failed_when: false
-  changed_when: false
+  changed_when: os_settings_killall.rc == 0
   tags: macos

@@ -3,3 +3,6 @@
 os_settings_login_hint_message: Enter your default login message
 
 os_settings_screenshot_dir_path: "{{ home_path }}/Screenshots"
+
+# 화면이 꺼지기까지의 분. 전원(AC·배터리)마다 같은 값을 쓴다.
+os_settings_display_sleep_minutes: 30

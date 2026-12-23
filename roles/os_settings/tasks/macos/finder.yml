@@ -1,10 +1,4 @@
 ---
-- name: Close any opened Finder panes
-  ansible.builtin.command: osascript -e 'tell application "Finder" to quit'
-  changed_when: false
-  become: false
-  tags: macos
-
 - name: Set Finder settings
   community.general.osx_defaults:
     domain: com.apple.finder
@@ -45,4 +39,8 @@
     # Disable the warning before emptying the Trash
     - { key: "WarnOnEmptyTrash", type: "bool", value: "false" }
   become: false
+  # 예전에는 이 앞에서 Finder 를 매번 종료했다(실행 중인 Finder 가 종료하면서 설정을 덮어쓰지
+  # 않게). 그러면 바뀐 게 없어도 실행마다 열린 창이 닫힌다. 값이 실제로 바뀐 때만 Finder 를
+  # 다시 띄워 새 값을 읽게 한다.
+  notify: Kill Finder
   tags: macos

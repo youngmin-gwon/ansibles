@@ -1,8 +1,26 @@
 ---
+# 예전에는 매 실행 nvram 에 쓰고 changed_when: false 로 덮었다. 먼저 읽고 다를 때만 쓴다.
+# 읽기는 sudo 가 필요 없다. 키가 없으면 rc 1 이고, 그때도 써야 한다.
+#
+# 참고: Apple Silicon 에서는 부팅음을 StartupMute 가 정하고 SystemAudioVolume 은 Intel 시절
+# 키다. 동작은 바꾸지 않고 예전 키 그대로 둔다.
+- name: Read the boot sound setting
+  ansible.builtin.command: nvram SystemAudioVolume
+  register: os_settings_boot_volume
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: false
+  tags: privileged
+
+# 출력은 "SystemAudioVolume<탭>값" 이다. 값이 공백 한 칸이면 이미 꺼져 있다.
 - name: Disable the sound effects on boot
   ansible.builtin.command: nvram SystemAudioVolume=" "
   become: true
-  changed_when: false
+  changed_when: true
+  when: >-
+    os_settings_boot_volume.rc != 0
+    or (os_settings_boot_volume.stdout.split('\t', 1) + [''])[1] != ' '
   tags: privileged
 
 - name: Enable HiDPI display modes (requires restart)
