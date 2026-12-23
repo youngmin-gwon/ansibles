@@ -131,5 +131,8 @@
     type: string
     value: "{{ os_settings_login_hint_message }}"
     state: "{{ 'present' if os_settings_login_hint_message | length > 0 else 'absent' }}"
+  when: os_settings_login_hint_message | length > 0 or os_settings_login_hint_clear | bool
+  # 이름·전화번호가 들어간다.
+  no_log: true
   become: true
   tags: privileged

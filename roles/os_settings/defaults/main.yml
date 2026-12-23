@@ -1,8 +1,11 @@
 ---
-# recommend overriding this variable if you wanna put personal information
-# 잠금 화면에 띄울 문구. 비우면 문구를 지운다. 예전 기본값은 "Enter your default login
-# message" 라는 자리 표시 글이었고, 그 글이 그대로 잠금 화면에 떠 있었다.
-os_settings_login_hint_message: ""
+# 잠금 화면에 띄울 문구(잃어버렸을 때의 연락처). 개인 정보라 공개 저장소에 두지 않고
+# ~/.config/ansibles/secrets.yml 의 login_hint_message 에서 읽는다.
+#
+# 없으면 지금 화면에 있는 문구를 그대로 둔다. 손으로 적어 둔 연락처를 지우지 않기 위해서다.
+# 일부러 지울 때만 os_settings_login_hint_clear 를 true 로 한다.
+os_settings_login_hint_message: "{{ lookup('secret', 'login_hint_message') }}"
+os_settings_login_hint_clear: false
 
 os_settings_screenshot_dir_path: "{{ home_path }}/Screenshots"
 

@@ -147,6 +147,9 @@ install -m 600 /dev/null ~/.config/ansibles/secrets.yml
 vaultwarden_admin_token: "$argon2id$..."
 ```
 
+잠금 화면의 분실 연락처도 개인 정보라 같은 파일에 둡니다(`login_hint_message: "문구"`). 없으면
+지금 화면에 있는 문구를 그대로 둡니다.
+
 값이 없으면 그 값을 쓰는 기능만 꺼집니다(관리자 페이지가 꺼진 채로 뜹니다). 반드시 필요한
 값(`required=true`)일 때만 어디를 찾아봤는지 적고 실패합니다. 값은 로그에 남지 않습니다.
 
