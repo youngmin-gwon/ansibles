@@ -15,6 +15,11 @@
   environment: &homebrew_environment
     HOMEBREW_NO_REQUIRE_TAP_TRUST: "1"
     HOMEBREW_NO_ENV_HINTS: "1"
+    # 새 Mac 의 첫 실행은 bootstrap 을 부른 셸에서 돈다. 그 셸에는 아직 Homebrew 경로가
+    # 없어서, 방금 깐 brew·gh·mise 를 이름으로 부르는 command 태스크가 "not found" 로
+    # 실패한다(homebrew 모듈은 스스로 찾지만 command 는 그렇지 않다). 연결이 local 이라
+    # 제어 쪽 PATH 를 그대로 쓴다. ansible_facts 는 Gathering Facts 때는 아직 없다.
+    PATH: "/opt/homebrew/bin:/opt/homebrew/sbin:{{ lookup('ansible.builtin.env', 'PATH') }}"
   roles:
     - { role: os_settings, tags: os_settings }
     - { role: package_manager, tags: package_manager }
