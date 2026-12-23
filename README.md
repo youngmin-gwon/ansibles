@@ -128,7 +128,7 @@ Ansible Vault 는 쓰지 않으므로 `-J`/`--ask-vault-pass` 는 필요 없습�
   무작위 암호는 `ssh-add --apple-use-keychain` 으로 키체인에 들어갑니다(키를 잃으면 새로 만들면
   되는 사본입니다).
 
-남는 비밀값은 홈랩의 `vaultwarden_admin_token` 하나입니다. 역할은 이름만 알고 값은
+남는 비밀값은 홈랩의 `vaultwarden_admin_token` 과 `healthchecks_ping_key` 입니다. 역할은 이름만 알고 값은
 `lookup('secret', '<이름>')`(`plugins/lookup/secret.py`)이 실행할 때 찾습니다. 처음 찾은 값을 씁니다.
 
 1. `--extra-vars` — 넘기면 lookup 자체가 평가되지 않습니다.
@@ -199,6 +199,7 @@ bar_token: "{{ lookup('secret', 'bar_token', required=true) }}"       # 없으�
 | `autostart` | 로그인 때 colima·Home Assistant VM·BlueBubbles 를 켜고, 5분마다 살아 있는지 봅니다 |
 | `utm` | Home Assistant VM 을 화면 없이(창 없이) 돌리고 시리얼 콘솔(pty)을 두며, Zigbee 동글 같은 USB 장치(`homeassistant_vm_usb_devices`)를 VM 에 붙입니다. 창을 다 닫아도 UTM 이 끝나지 않게 합니다. 설정을 바꿀 게 있으면 HA 를 SSH 로 정상 종료(`ha host shutdown`) → 변경 → 다시 시작합니다(이미 맞으면 건드리지 않음). 재부팅 뒤 USB 를 다시 붙이는 것은 `autostart` 가 5분마다 합니다. 블루투스는 Mac 내장 칩(PCIe)이라 VM 에 넘길 수 없습니다 — ESPHome Bluetooth Proxy 나 USB 블루투스 동글을 씁니다 |
 | `homeassistant_backup` | HA 가 만든 백업을 매일 06:00 과 로그인 때 SSH 로 받아 iCloud Drive 의 `Backups/HomeAssistant` 에 둡니다(최근 14개). 크기와 tar 로 끝까지 읽히는지 확인합니다 |
+| `heartbeat` | 5분마다 서버·HA·Vaultwarden·백업이 살아 있다고 healthchecks.io 에 알립니다. 신호가 끊기면 저쪽이 알려 주므로 서버가 통째로 죽어도 알 수 있습니다. 아래 "외부 heartbeat" |
 
 `power`, sshd 켜고 끄기, cask 지우기는 관리자 권한이 필요합니다(`privileged` 태그, `-K`).
 `--skip-tags privileged` 로 돌리면 이 셋은 건너뜁니다.
@@ -208,6 +209,18 @@ bar_token: "{{ lookup('secret', 'bar_token', required=true) }}"       # 없으�
 - 자동 로그인: 시스템 설정 > 사용자 및 그룹(FileVault 는 꺼져 있어야 합니다). `autostart` 는 확인만 합니다.
 - RustDesk 의 손쉬운 사용·화면 기록 권한, UTM 자동화 권한(처음 한 번).
 - 원격 접속은 RustDesk 로 합니다. sshd 를 켜면 LAN 에도 열리므로 꺼 두고, Tailscale SSH 는 macOS GUI 앱이 지원하지 않습니다.
+
+외부 heartbeat
+
+`notify` 의 알림은 이 서버의 HA 를 거치므로 서버나 HA 가 죽으면 함께 죽습니다. 그래서 바깥에서 봅니다.
+
+1. healthchecks.io 에 check 4개를 만듭니다(주기 5분, 유예 15분). slug 는 `server`, `homeassistant`,
+   `vaultwarden`, `backups` 입니다. `backups` 는 두 백업의 최신 파일이 모두 50시간 안일 때만 신호를 보냅니다.
+2. 프로젝트 설정의 ping key 를 `~/.config/ansibles/secrets.yml` 에 `healthchecks_ping_key` 로 넣고 다시 실행합니다.
+   키가 없으면 이 기능만 꺼집니다.
+
+저쪽에는 공인 IP, 신호 시각, check 이름이 보입니다. 본문은 보내지 않습니다. 끄려면 `heartbeat_enabled: false`
+로 한 번 돌리고, healthchecks.io 의 check 도 멈춥니다(그러지 않으면 끊겼다고 알립니다).
 
 Vaultwarden 백업 암호화 키
 
@@ -257,7 +270,7 @@ screen /dev/ttysNNN    # 나가기: Ctrl-A 후 K
 화면이 다시 필요하면 UTM 에서 Display 를 더하고 `group_vars/home_lab/main.yml` 의 `headless` 를
 `false` 로 바꿉니다(그대로 두면 다음 실행이 다시 지웁니다).
 
-로그: `~/Library/Logs/vaultwarden-backup/`, `~/Library/Logs/homeassistant-backup/`, `~/Library/Logs/homebrew-upgrade/`, `~/Library/Logs/autostart/`
+로그: `~/Library/Logs/vaultwarden-backup/`, `~/Library/Logs/homeassistant-backup/`, `~/Library/Logs/homebrew-upgrade/`, `~/Library/Logs/autostart/`, `~/Library/Logs/heartbeat/`
 
 ## 재부팅 뒤 자동 시작 (autostart)
 

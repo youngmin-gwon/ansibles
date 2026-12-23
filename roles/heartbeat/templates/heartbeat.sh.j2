@@ -1,0 +1,63 @@
+#!/bin/bash
+# Ansible 이 관리한다(roles/heartbeat). 여기를 고치면 다음 실행 때 덮어쓴다.
+#
+# 살아 있는 항목만 healthchecks.io 에 신호를 보낸다. 죽은 항목은 아무것도 보내지 않는다 —
+# 끊긴 신호를 보고 저쪽이 알린다. 본문은 보내지 않고, 문제가 있을 때만 로그를 남긴다.
+#
+# ping key 는 비밀번호처럼 다룬다. 명령줄에 두지 않고 파일에서 읽는다.
+# macOS 기본 /bin/bash(3.2)와 /usr/bin 도구만 쓴다.
+set -u
+
+key_file={{ heartbeat_key_file | quote }}
+base_url={{ heartbeat_ping_base_url | quote }}
+max_age_minutes={{ heartbeat_backups_max_age_hours | int * 60 }}
+
+log() {
+  printf '%s [heartbeat] %s\n' "$(/bin/date '+%Y-%m-%d %H:%M:%S')" "$*"
+}
+
+key=$(/bin/cat "$key_file") && [ -n "$key" ] || {
+  log "cannot read $key_file"
+  exit 1
+}
+
+status=0
+
+# URL 에 key 가 들어가므로 curl 설정을 파일 기술자로 넘긴다(ps 에 보이지 않게).
+ping() {
+  /usr/bin/curl -fsS -m 10 --retry 2 --retry-delay 5 -A heartbeat -o /dev/null \
+    --config <(printf 'url = "%s/%s/%s"\n' "$base_url" "$key" "$1") || {
+    log "could not send the $1 signal"
+    status=1
+  }
+}
+
+check_http() {
+  if /usr/bin/curl -fsS -m 10 --retry 1 --retry-delay 5 -o /dev/null "$2"; then
+    ping "$1"
+  else
+    log "$1 does not answer; signal withheld"
+  fi
+}
+
+# 폴더 안에 max_age 안에 만들어진, 비어 있지 않은 파일이 있는지.
+recent() {
+  [ -n "$(/usr/bin/find "$1" -maxdepth 1 -type f -name "$2" -size +0 -mmin "-$max_age_minutes" -print 2>/dev/null | /usr/bin/head -n 1)" ] && return 0
+  log "no recent backup in $1; signal withheld"
+  return 1
+}
+
+ping {{ heartbeat_server_slug | quote }}
+{% for check in heartbeat_http_checks %}
+check_http {{ check.slug | quote }} {{ check.url | quote }}
+{% endfor %}
+{% if heartbeat_backups %}
+
+fresh=1
+{% for backup in heartbeat_backups %}
+recent {{ backup.directory | trim | quote }} {{ backup.pattern | quote }} || fresh=0
+{% endfor %}
+[ "$fresh" -eq 1 ] && ping {{ heartbeat_backups_slug | quote }}
+{% endif %}
+
+exit "$status"

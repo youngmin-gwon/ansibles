@@ -213,3 +213,20 @@ notify_directory: "{{ home_path }}/Library/Application Support/notify"
 notify_command: "{{ notify_directory }}/notify.sh"
 notify_webhook_id_file: "{{ notify_directory }}/ha-webhook-id"
 notify_webhook_base_url: "http://{{ homeassistant_host }}:{{ homeassistant_port }}/api/webhook/"
+
+# Home Assistant 백업을 받아 둘 곳. 나머지 키는 roles/homeassistant_backup/defaults/main.yml.
+homeassistant_backup_destination: >-
+  {{ ansible_facts['user_dir'] }}/Library/Mobile Documents/com~apple~CloudDocs/Backups/HomeAssistant
+
+# 외부 heartbeat(roles/heartbeat). slug 는 healthchecks.io 의 check 이름과 같아야 한다.
+heartbeat_http_checks:
+  # 위의 실패 알림도 HA 를 거치므로, HA 가 죽은 것은 여기서만 드러난다.
+  - slug: homeassistant
+    url: "http://{{ homeassistant_host }}:{{ homeassistant_port }}/"
+  - slug: vaultwarden
+    url: "http://localhost:{{ vaultwarden_host_port }}/alive"
+heartbeat_backups:
+  - directory: "{{ vaultwarden_backup_destination }}"
+    pattern: "vaultwarden-*.tar.gz.age"
+  - directory: "{{ homeassistant_backup_destination }}"
+    pattern: "*.tar"

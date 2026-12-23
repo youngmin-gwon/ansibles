@@ -1,0 +1,57 @@
+---
+- name: Ensure the heartbeat script and log directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0700"
+  loop:
+    - "{{ heartbeat_script_directory }}"
+    - "{{ heartbeat_log_directory }}"
+  become: false
+  tags: heartbeat
+
+- name: Check the form of the ping key
+  ansible.builtin.assert:
+    that: heartbeat_ping_key is match('^[A-Za-z0-9_-]+$')
+    fail_msg: healthchecks_ping_key 는 URL 이 아니라 ping key 만 넣어야 합니다(영문·숫자·-·_).
+    quiet: true
+  when: heartbeat_key_given | bool
+  no_log: true
+  tags: heartbeat
+
+- name: Install the ping key
+  ansible.builtin.copy:
+    dest: "{{ heartbeat_key_file }}"
+    content: "{{ heartbeat_ping_key }}"
+    mode: "0600"
+  when: heartbeat_key_given | bool
+  no_log: true
+  become: false
+  tags: heartbeat
+
+# launchd 는 실행할 때마다 스크립트를 새로 읽으므로, 스크립트만 바뀐 때는 다시 올리지 않는다.
+- name: Install the heartbeat script
+  ansible.builtin.template:
+    src: heartbeat.sh.j2
+    dest: "{{ heartbeat_script_directory }}/heartbeat.sh"
+    mode: "0700"
+    validate: /bin/bash -n %s
+  become: false
+  tags: heartbeat
+
+- name: Run the heartbeat from launchd
+  ansible.builtin.include_role:
+    name: launch_agent
+  vars:
+    launch_agent_owner: heartbeat
+    launch_agent_label: "{{ heartbeat_label }}"
+    launch_agent_plist:
+      ProgramArguments:
+        - /bin/bash
+        - "{{ heartbeat_script_directory }}/heartbeat.sh"
+      RunAtLoad: true
+      StartInterval: "{{ heartbeat_interval | int }}"
+      ProcessType: Background
+      StandardOutPath: "{{ heartbeat_log_directory }}/heartbeat.log"
+      StandardErrorPath: "{{ heartbeat_log_directory }}/heartbeat.log"
+  tags: heartbeat

@@ -1,0 +1,36 @@
+---
+- name: Look for the installed ping key
+  ansible.builtin.stat:
+    path: "{{ heartbeat_key_file }}"
+  register: heartbeat_installed_key
+  become: false
+  tags: heartbeat
+
+- name: Work out whether a new ping key was given
+  ansible.builtin.set_fact:
+    heartbeat_key_given: "{{ heartbeat_ping_key | length > 0 }}"
+  no_log: true
+  tags: heartbeat
+
+- name: Set up the heartbeat
+  ansible.builtin.include_tasks: install.yml
+  when:
+    - heartbeat_enabled | bool
+    - heartbeat_key_given | bool or heartbeat_installed_key.stat.exists
+  tags: heartbeat
+
+- name: Say that the heartbeat is off without a ping key
+  ansible.builtin.debug:
+    msg: >-
+      healthchecks_ping_key 가 없어 외부 heartbeat 를 켜지 않았습니다. 이 기계가 죽어도 아무도
+      알려 주지 않습니다. 켜는 방법은 README 의 "외부 heartbeat" 를 보세요.
+  when:
+    - heartbeat_enabled | bool
+    - not heartbeat_key_given | bool
+    - not heartbeat_installed_key.stat.exists
+  tags: heartbeat
+
+- name: Remove the heartbeat
+  ansible.builtin.include_tasks: remove.yml
+  when: not heartbeat_enabled | bool
+  tags: heartbeat

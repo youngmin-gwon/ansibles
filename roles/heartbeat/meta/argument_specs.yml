@@ -1,0 +1,48 @@
+---
+argument_specs:
+  main:
+    short_description: Tell an outside service that this machine, its services and its backups are alive
+    options:
+      heartbeat_enabled:
+        type: bool
+      heartbeat_ping_key:
+        type: str
+        no_log: true
+      heartbeat_ping_base_url:
+        type: str
+      heartbeat_server_slug:
+        type: str
+      heartbeat_http_checks:
+        type: list
+        elements: dict
+        options:
+          slug:
+            type: str
+            required: true
+          url:
+            type: str
+            required: true
+      heartbeat_backups_slug:
+        type: str
+      heartbeat_backups:
+        type: list
+        elements: dict
+        options:
+          directory:
+            type: str
+            required: true
+          pattern:
+            type: str
+            required: true
+      heartbeat_backups_max_age_hours:
+        type: int
+      heartbeat_interval:
+        type: int
+      heartbeat_label:
+        type: str
+      heartbeat_script_directory:
+        type: str
+      heartbeat_log_directory:
+        type: str
+      heartbeat_key_file:
+        type: str

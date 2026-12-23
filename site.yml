@@ -94,6 +94,8 @@
     - { role: homeassistant_backup, tags: homeassistant_backup }
     # UTM 은 autostart 의 utm 항목이 깐다. VM 을 화면 없이 돌리고 시리얼 콘솔을 둔다.
     - { role: utm, tags: utm }
+    # 기계·HA·Vaultwarden·백업이 살아 있다고 바깥에 알린다. 볼 것이 다 선 뒤 맨 마지막에.
+    - { role: heartbeat, tags: heartbeat }
   handlers: *shell_handlers
 
 # 모든 기기에서 맨 마지막에 돈다. 첫 실행만을 위해 bootstrap 이 받아 둔 것을 치운다.
