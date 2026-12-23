@@ -1,0 +1,39 @@
+---
+# 설치된 Xcode 의 경로와 버전을 xcode_installed([{path, version}])로 남긴다. 읽기만 한다.
+- name: Find installed Xcode applications
+  ansible.builtin.find:
+    paths: "{{ xcode_applications_directory }}"
+    patterns: ["Xcode.app", "Xcode-*.app", "Xcode_*.app"]
+    file_type: directory
+  register: xcode_found
+  become: false
+  tags: always
+
+- name: Read the version of each Xcode
+  ansible.builtin.command:
+    argv: [plutil, -extract, CFBundleShortVersionString, raw, "{{ item.path }}/Contents/Info.plist"]
+  loop: "{{ xcode_found.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  register: xcode_versions
+  changed_when: false
+  # 지우다 만 앱처럼 Info.plist 가 없는 것은 없는 셈 친다.
+  failed_when: false
+  check_mode: false
+  become: false
+  tags: always
+
+- name: Work out which Xcode this machine should use
+  ansible.builtin.set_fact:
+    xcode_installed: "{{ installed }}"
+    # 버전을 정했으면 그것, 아니면 가장 새 것.
+    xcode_wanted_path: >-
+      {{ (installed | selectattr('version', 'equalto', xcode_version) | map(attribute='path') | first | default(''))
+         if xcode_version | length > 0
+         else (installed | selectattr('version', 'equalto', newest) | map(attribute='path') | first | default('')) }}
+  vars:
+    paths: "{{ xcode_versions.results | selectattr('rc', 'equalto', 0) | map(attribute='item.path') | list }}"
+    versions: "{{ xcode_versions.results | selectattr('rc', 'equalto', 0) | map(attribute='stdout') | map('trim') | list }}"
+    installed: "{{ dict(paths | zip(versions)) | dict2items(key_name='path', value_name='version') }}"
+    newest: "{{ versions | community.general.version_sort | last | default('') }}"
+  tags: always

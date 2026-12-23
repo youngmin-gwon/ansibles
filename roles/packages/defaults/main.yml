@@ -23,6 +23,8 @@ packages_formulae:
   - docker
   - colima
   - xcodesorg/made/xcodes
+  # 있으면 xcodes 가 이것으로 나눠 받아 훨씬 빠르다.
+  - aria2
   - mermaid-cli
   - chafa
   - bufbuild/buf/buf

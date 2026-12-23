@@ -1,0 +1,14 @@
+#!/bin/bash
+# roles/xcode 가 터미널 창에 띄운다. 끝나면 종료 코드를 남기고, 기다리던 플레이북이 이어서 간다.
+# sudo 가 필요한 마무리는 플레이북이 하므로 여기서는 묻지 않는다(--no-superuser).
+rc=1
+trap 'printf "%s\n" "$rc" > {{ (xcode_temporary.path ~ '/status') | quote }}' EXIT
+trap 'rc=130; exit 130' HUP INT TERM
+export PATH="/opt/homebrew/bin:$PATH"
+
+printf '\nXcode 를 설치합니다. Apple 계정을 물으면 넣어 주세요(암호는 xcodes 가 키체인에 둡니다).\n'
+printf '넣은 뒤에는 그냥 두면 됩니다. 끝나면 Ansible 이 이어서 설정합니다.\n\n'
+xcodes install {{ (xcode_version | quote) if xcode_version | length > 0 else '--latest' }} \
+  --directory {{ xcode_applications_directory | quote }} --no-superuser --empty-trash
+rc=$?
+[ "$rc" -eq 0 ] && printf '\n끝났습니다. 이 창은 닫아도 됩니다.\n' || printf '\n설치하지 못했습니다(종료 코드 %s).\n' "$rc"

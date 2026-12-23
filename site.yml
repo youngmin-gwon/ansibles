@@ -70,8 +70,9 @@
     - { role: kotlin, tags: kotlin }
     - { role: nodejs, tags: nodejs }
     - { role: flutter, tags: flutter }
-    - { role: xcode, tags: xcode }
     - { role: android, tags: android }
+    # Xcode 가 없으면 받는 동안 오래 기다린다. 나머지를 다 마친 뒤 맨 마지막에.
+    - { role: xcode, tags: xcode }
   handlers: *shell_handlers
 
 - name: Configure home lab servers

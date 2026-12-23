@@ -1,0 +1,112 @@
+---
+# 여기부터는 Xcode 가 있을 때만 돈다. 모두 먼저 읽고 다를 때만 바꾼다.
+- name: Read the selected developer directory
+  ansible.builtin.command: xcode-select -p
+  register: xcode_selected
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: false
+  tags: privileged
+
+# 버전을 정하지 않았으면 이미 고른 Xcode 를 존중한다. 명령줄 도구나 지워진 Xcode 를 가리킬 때만 바꾼다.
+- name: Select the Xcode to use
+  ansible.builtin.command:
+    argv: [xcode-select, -s, "{{ xcode_wanted_path }}/Contents/Developer"]
+  when: >-
+    (xcode_selected.stdout | default('') | trim | regex_replace('/Contents/Developer/?$', ''))
+    not in ([xcode_wanted_path] if xcode_version | length > 0 else (xcode_installed | map(attribute='path') | list))
+  changed_when: true
+  become: true
+  tags: privileged
+
+# -license check 는 이미 동의했으면 0 으로 끝나고 sudo 도 필요 없다.
+- name: Check whether the Xcode license is accepted
+  ansible.builtin.command: xcodebuild -license check
+  register: xcode_license_check
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: false
+  tags: privileged
+
+- name: Accept the Xcode license
+  ansible.builtin.command: xcodebuild -license accept
+  when: xcode_license_check.rc != 0
+  changed_when: true
+  become: true
+  tags: privileged
+
+- name: Check whether Xcode finished its first launch
+  ansible.builtin.command: xcodebuild -checkFirstLaunchStatus
+  register: xcode_first_launch
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: false
+  tags: privileged
+
+- name: Install the components Xcode asks for on its first launch
+  ansible.builtin.command: xcodebuild -runFirstLaunch
+  when: xcode_first_launch.rc != 0
+  changed_when: true
+  become: true
+  tags: privileged
+
+# 켜 두지 않으면 디버거를 붙일 때마다 암호를 묻는다.
+- name: Check whether developer mode is enabled
+  ansible.builtin.command: DevToolsSecurity -status
+  register: xcode_developer_mode
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: false
+  tags: privileged
+
+- name: Enable developer mode
+  ansible.builtin.command: DevToolsSecurity -enable
+  when: "'enabled' not in xcode_developer_mode.stdout ~ xcode_developer_mode.stderr"
+  changed_when: true
+  become: true
+  tags: privileged
+
+- name: Read the simulator runtimes
+  ansible.builtin.command: xcrun simctl list runtimes --json
+  register: xcode_runtimes
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: false
+  tags: privileged
+
+- name: Read the SDK version of each platform
+  ansible.builtin.command: xcrun --sdk {{ item.sdk }} --show-sdk-version
+  loop: "{{ xcode_platforms }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: xcode_sdks
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: false
+  tags: privileged
+
+# 런타임은 26.2.1 처럼 SDK(26.2)보다 자세할 수 있어 앞의 두 자리만 맞춘다.
+- name: Download the platforms that have no matching simulator runtime
+  ansible.builtin.command:
+    argv: [xcodebuild, -downloadPlatform, "{{ item.item.name }}"]
+  loop: "{{ xcode_sdks.results }}"
+  loop_control:
+    label: "{{ item.item.name }} {{ item.stdout | default('') }}"
+  when:
+    - xcode_runtimes.rc == 0
+    - item.rc == 0
+    - >-
+      (xcode_runtimes.stdout | from_json).runtimes
+      | selectattr('isAvailable') | map(attribute='name')
+      | select('match', '^' ~ (item.item.name | regex_escape) ~ ' '
+               ~ ((item.stdout | trim).split('.')[:2] | join('.') | regex_escape) ~ '([.]|$)')
+      | list | length == 0
+  changed_when: true
+  become: false
+  tags: privileged

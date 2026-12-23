@@ -1,5 +1,20 @@
 ---
 xcode_userdata_directory: "{{ home_path }}/Library/Developer/Xcode/UserData"
 xcode_bundle_identifier_prefix: "dev.youngmin"
-# Xcode 를 찾는 곳. xcodes 가 여기에 Xcode-<버전>.app 으로 깐다.
+
+# Xcode 는 xcodes 로만 깐다. App Store 판을 함께 두면 저절로 올라가 어느 것이 기준인지 흐려진다.
+#
+#   비움     Xcode 가 하나라도 있으면 그대로 둔다. 하나도 없을 때만 최신을 깐다. xcodes select 로
+#            고른 버전도 건드리지 않는다.
+#   "26.2"   그 버전이 없으면 깔고, 그 버전을 고른다. 정식 버전만 적는다(베타는 xcodes 로 직접).
+xcode_version: ""
+
+# 이 플랫폼의 시뮬레이터 런타임이 없으면 받는다(iOS 는 8GB 안팎). Xcode 15 부터는 이것이 없으면
+# iOS 빌드도 되지 않는다. simctl 과 xcodebuild -downloadPlatform 이 쓰는 이름과 SDK 이름의 짝.
+xcode_platforms:
+  - name: iOS
+    sdk: iphonesimulator
+
+# 터미널 창에서 설치가 끝나기를 기다리는 시간(초). 내려받기와 압축 풀기에 오래 걸린다.
+xcode_install_timeout: 10800
 xcode_applications_directory: /Applications

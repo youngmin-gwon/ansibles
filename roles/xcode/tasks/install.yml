@@ -1,0 +1,60 @@
+---
+# Apple 계정 암호와 2단계 인증은 사람만 넣을 수 있다. Ansible 안에서 xcodes 를 부르면 물어도 답할
+# 사람이 없고, 빈 암호로 로그인을 되풀이해 계정이 잠길 수 있다. 그래서 터미널 창을 띄워 거기서
+# 묻게 하고, 끝날 때까지 기다린다. 암호는 Ansible 을 거치지 않는다.
+- name: Create a temporary directory for the Xcode installer
+  ansible.builtin.tempfile:
+    state: directory
+    suffix: xcode
+  register: xcode_temporary
+  become: false
+  tags: always
+
+- name: Install Xcode in a terminal window
+  become: false
+  tags: always
+  block:
+    - name: Write the script for the terminal window
+      ansible.builtin.template:
+        src: install-xcode.command.j2
+        dest: "{{ xcode_temporary.path }}/install-xcode.command"
+        mode: "0700"
+
+    - name: Open the terminal window that asks for the Apple account
+      ansible.builtin.command:
+        argv: [open, -a, Terminal, "{{ xcode_temporary.path }}/install-xcode.command"]
+      changed_when: true
+
+    - name: Wait until Xcode is installed (enter your Apple account in the new Terminal window)
+      ansible.builtin.wait_for:
+        path: "{{ xcode_temporary.path }}/status"
+        search_regex: '^\d+'
+        sleep: 5
+        timeout: "{{ xcode_install_timeout }}"
+      register: xcode_install_wait
+      failed_when: false
+
+    - name: Read how the installation ended
+      ansible.builtin.command:
+        argv: [cat, "{{ xcode_temporary.path }}/status"]
+      register: xcode_install_status
+      changed_when: false
+      failed_when: false
+  always:
+    - name: Remove the temporary directory of the Xcode installer
+      ansible.builtin.file:
+        path: "{{ xcode_temporary.path }}"
+        state: absent
+
+- name: Look for Xcode again
+  ansible.builtin.include_tasks: find.yml
+  tags: always
+
+# 나머지 설정은 Xcode 없이도 되므로 멈추지 않는다.
+- name: Say that Xcode is still missing
+  ansible.builtin.debug:
+    msg: >-
+      Xcode 를 설치하지 못했습니다(종료 코드 {{ xcode_install_status.stdout | default('', true) | trim | default('없음', true) }}).
+      터미널 창의 내용을 확인하고 다시 실행하면 이어서 합니다. 나머지 설정은 계속합니다.
+  when: xcode_wanted_path | length == 0
+  tags: always
