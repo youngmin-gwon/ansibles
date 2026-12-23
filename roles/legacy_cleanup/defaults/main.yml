@@ -18,6 +18,10 @@
 legacy_cleanup_formulae: []
 legacy_cleanup_group_formulae: []
 
+# 더 쓰지 않는 tap(user/repo). 거기서 깐 formula 가 남아 있으면 brew 가 거절하므로, 그 formula
+# 를 위 목록에 함께 적는다. formula 를 지운 다음에 치운다.
+legacy_cleanup_group_taps: []
+
 # formula 서비스 말고도 내릴 사용자 LaunchAgent 라벨(~/Library/LaunchAgents/<라벨>.plist).
 legacy_cleanup_launch_agents: []
 

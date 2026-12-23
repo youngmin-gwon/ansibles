@@ -9,6 +9,9 @@ argument_specs:
       legacy_cleanup_group_formulae:
         type: list
         elements: str
+      legacy_cleanup_group_taps:
+        type: list
+        elements: str
       legacy_cleanup_launch_agents:
         type: list
         elements: str

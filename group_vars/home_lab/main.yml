@@ -172,6 +172,11 @@ legacy_cleanup_group_formulae:
   - shellcheck
   - tcping
   - zellij
+  # Xcode 버전 관리 도구. 서버에는 Xcode 가 없다.
+  - xcodes
+# 위에서 치운 formula 가 들어 있던 tap.
+legacy_cleanup_group_taps:
+  - xcodesorg/made
 # group_vars/all 의 legacy_cleanup_casks 에 더해 치운다.
 legacy_cleanup_group_casks:
   # X11 서버. 쓰는 앱이 없다. .pkg 로 깔려 root 소유 파일과 LaunchDaemon 이 있다.

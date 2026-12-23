@@ -57,6 +57,14 @@
   become: false
   tags: macos, legacy_cleanup
 
+- name: Remove unused Homebrew taps
+  community.general.homebrew_tap:
+    name: "{{ legacy_cleanup_group_taps }}"
+    state: absent
+  when: legacy_cleanup_group_taps | length > 0
+  become: false
+  tags: macos, legacy_cleanup
+
 - name: Uninstall unused Homebrew casks
   ansible.builtin.include_tasks: cask.yml
   loop: "{{ legacy_cleanup_casks_merged }}"
