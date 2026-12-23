@@ -11,6 +11,10 @@
 # 받는 중인 파일은 .partial 로 두었다가 크기가 맞을 때만 이름을 바꾼다. HA 가 아직 쓰고
 # 있을 수 있는 최근 5분 안의 파일은 다음 번으로 미룬다.
 #
+# 보관 개수는 HA 가 백업을 만든 시각으로 센다. 받은 파일에 HA 쪽 mtime 을 그대로 입히고,
+# HA 에서 가장 최근 것 retention 개만 받는다. 받은 시각으로 세면 HA 쪽 보관 개수가 더 많을
+# 때 지운 옛 백업을 다음 실행이 다시 받고, 그게 최신으로 보여 새 백업이 지워진다.
+#
 # macOS 기본 /bin/bash(3.2)와 /usr/bin 도구만 쓴다.
 set -u
 
@@ -33,8 +37,10 @@ die() {
   exit 1
 }
 
+# -n: 표준 입력을 읽지 않는다. 아래 while read 루프 안에서 부르는데, 없으면 ssh 가 루프의
+# 입력(파일 목록)을 다 먹어 버려 한 번에 하나만 받고 끝난다.
 remote() {
-  /usr/bin/ssh -i "$key" -p "$port" \
+  /usr/bin/ssh -n -i "$key" -p "$port" \
     -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 \
     -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 \
     "$user@$host" "$@"
@@ -42,14 +48,22 @@ remote() {
 
 /bin/mkdir -p "$dest_dir" || die "cannot create $dest_dir"
 
+# 손으로 돌린 것과 launchd 가 돌린 것이 겹치지 않게 한다. mkdir 은 원자적이다.
+lock="$dest_dir/.homeassistant-backup.lock"
+# 강제로 죽어 남은 잠금(6시간 넘은 것)은 버린다. 한 번 받는 데 그만큼 걸리지 않는다.
+/usr/bin/find "$lock" -maxdepth 0 -type d -mmin +360 -exec /bin/rmdir {} \; 2>/dev/null
+/bin/mkdir "$lock" 2>/dev/null || die "another run holds $lock (remove it if no run is active)"
+trap '/bin/rmdir "$lock" 2>/dev/null' EXIT
+
 # 지난번에 끊긴 받기 조각은 버린다.
 /usr/bin/find "$dest_dir" -maxdepth 1 -name '*.partial' -type f -delete
 
-# 이름<TAB>크기 목록. 이름은 HA 가 정한 것이라 공백이 없다(slug 또는 automatic_backup_…).
+# 이름<TAB>크기<TAB>mtime(epoch) 목록. 이름은 HA 가 정한 것이라 공백이 없다(slug 또는
+# automatic_backup_…).
 listing=''
 try=1
 while :; do
-  if listing=$(remote "find '$remote_dir' -maxdepth 1 -type f -name '*.tar' -mmin +5 -exec stat -c '%n	%s' {} +" 2>&1); then
+  if listing=$(remote "find '$remote_dir' -maxdepth 1 -type f -name '*.tar' -mmin +5 -exec stat -c '%n	%s	%Y' {} +" 2>&1); then
     break
   fi
   if [ "$try" -ge "$attempts" ]; then
@@ -60,13 +74,19 @@ while :; do
   /bin/sleep "$retry_delay"
 done
 
+# HA 에서 가장 최근 retention 개만 대상으로 한다.
+newest=$(printf '%s\n' "$listing" | /usr/bin/sort -t '	' -k3,3nr | /usr/bin/head -n "$retention")
+
 fetched=0
 failed=0
-while IFS='	' read -r path size; do
+while IFS='	' read -r path size mtime; do
   [ -n "$path" ] || continue
   name=${path##*/}
   target="$dest_dir/$name"
+  stamp=$(/bin/date -r "$mtime" '+%Y%m%d%H%M.%S')
   if [ -f "$target" ]; then
+    # 예전 판이 받은 시각으로 남긴 mtime 도 HA 쪽 시각으로 맞춘다(이미 맞으면 그대로).
+    /usr/bin/touch -t "$stamp" "$target"
     continue
   fi
   log "fetching $name ($size bytes)"
@@ -83,14 +103,14 @@ while IFS='	' read -r path size; do
     failed=$((failed + 1))
     continue
   fi
+  /usr/bin/touch -t "$stamp" "$target.partial"
   /bin/mv "$target.partial" "$target"
   fetched=$((fetched + 1))
 done <<LIST
-$listing
+$newest
 LIST
 
-# 오래된 것부터 지워 최근 retention 개만 남긴다. 이름이 아니라 HA 가 만든 순서를 따르려고
-# 받은 시각(mtime)으로 정렬한다.
+# 오래된 것부터 지워 최근 retention 개만 남긴다. mtime 은 위에서 HA 쪽 시각으로 맞췄다.
 # 경로(iCloud 의 "Mobile Documents")에는 공백이 있으므로 그 안으로 들어가 이름만 다룬다.
 removed=0
 count=0
