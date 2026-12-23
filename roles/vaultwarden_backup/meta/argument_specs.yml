@@ -7,6 +7,10 @@ argument_specs:
         type: str
       vaultwarden_backup_destination:
         type: str
+      vaultwarden_backup_age_recipient:
+        type: str
+      vaultwarden_backup_age_path:
+        type: str
       vaultwarden_backup_retention:
         type: int
       vaultwarden_backup_hour:

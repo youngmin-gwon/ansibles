@@ -163,6 +163,7 @@ bar_token: "{{ lookup('secret', 'bar_token', required=true) }}"       # 없으�
 - Vaultwarden 마스터 암호와 금고 2단계 인증의 복구 코드
 - GitHub 복구 코드
 - Home Assistant 백업 암호화 키(금고에도 두되, 사본 하나는 밖에)
+- Vaultwarden 백업을 푸는 age 개인키(금고에도 두되, 사본 하나는 밖에)
 
 ## Vaultwarden 관리자 페이지
 
@@ -194,7 +195,7 @@ bar_token: "{{ lookup('secret', 'bar_token', required=true) }}"       # 없으�
 | `docker` · `vaultwarden` | colima 와 Vaultwarden 컨테이너 |
 | `notify` | 아래 스크립트가 실패하면 Home Assistant 를 거쳐 휴대폰(`notify.notify`)과 HA 화면 알림으로 알립니다. HA 에 자동화 "Mac mini 알림 (ansibles)" 를 직접 만들어 넣습니다. webhook id 는 이 Mac 에만 있습니다(`~/Library/Application Support/notify`) |
 | `homebrew_upgrade` | 매주 월요일 05:00 에 Homebrew formula 를 올립니다. 앱(cask)은 올리지 않고 새 버전이 생기면 알리기만 합니다 — UTM 을 올리면 HA VM 이 꺼지기 때문입니다 |
-| `vaultwarden_backup` | Vaultwarden 데이터를 매일 04:30 과 로그인 때 iCloud Drive 의 `Backups/Vaultwarden` 에 백업(최근 30개). 묶은 뒤 다시 풀어 DB 무결성 검사를 통과해야 백업으로 남깁니다 |
+| `vaultwarden_backup` | Vaultwarden 데이터를 매일 04:30 과 로그인 때 iCloud Drive 의 `Backups/Vaultwarden` 에 백업(최근 30개). 묶은 뒤 다시 풀어 DB 무결성 검사를 통과하면 age 공개키로 암호화해 남깁니다. 푸는 키는 서버에 없습니다 |
 | `autostart` | 로그인 때 colima·Home Assistant VM·BlueBubbles 를 켜고, 5분마다 살아 있는지 봅니다 |
 | `utm` | Home Assistant VM 을 화면 없이(창 없이) 돌리고 시리얼 콘솔(pty)을 두며, Zigbee 동글 같은 USB 장치(`homeassistant_vm_usb_devices`)를 VM 에 붙입니다. 창을 다 닫아도 UTM 이 끝나지 않게 합니다. 설정을 바꿀 게 있으면 HA 를 SSH 로 정상 종료(`ha host shutdown`) → 변경 → 다시 시작합니다(이미 맞으면 건드리지 않음). 재부팅 뒤 USB 를 다시 붙이는 것은 `autostart` 가 5분마다 합니다. 블루투스는 Mac 내장 칩(PCIe)이라 VM 에 넘길 수 없습니다 — ESPHome Bluetooth Proxy 나 USB 블루투스 동글을 씁니다 |
 | `homeassistant_backup` | HA 가 만든 백업을 매일 06:00 과 로그인 때 SSH 로 받아 iCloud Drive 의 `Backups/HomeAssistant` 에 둡니다(최근 14개). 크기와 tar 로 끝까지 읽히는지 확인합니다 |
@@ -208,11 +209,29 @@ bar_token: "{{ lookup('secret', 'bar_token', required=true) }}"       # 없으�
 - RustDesk 의 손쉬운 사용·화면 기록 권한, UTM 자동화 권한(처음 한 번).
 - 원격 접속은 RustDesk 로 합니다. sshd 를 켜면 LAN 에도 열리므로 꺼 두고, Tailscale SSH 는 macOS GUI 앱이 지원하지 않습니다.
 
+Vaultwarden 백업 암호화 키
+
+서버에는 잠그는 공개키만 두고, 푸는 개인키는 두지 않습니다. **개인키를 잃으면 백업을 풀 수 없습니다.**
+
+1. `age-keygen` 을 실행합니다. 화면에만 나오고 파일로 남지 않습니다.
+2. 출력 전체를 금고와 금고 밖 한 곳(종이 등)에 둡니다. 금고를 되살릴 때 필요한 키라 금고에만 두면 안 됩니다.
+3. `# public key:` 뒤의 `age1…` 을 `group_vars/home_lab/main.yml` 의 `vaultwarden_backup_age_recipient` 에 넣습니다.
+   공개키는 비밀이 아니라 커밋해도 됩니다.
+
+지금 키는 양자내성 방식(`age1pq1…`, 개인키는 `AGE-SECRET-KEY-PQ-1…`)이라 풀 때 age 1.3 이상이 필요합니다.
+개인키로 정말 풀리는지는 아래로 봅니다(파일 목록만 나옵니다). 개인키를 붙여넣고 Enter, Ctrl-D 를 누릅니다.
+
+```sh
+age -d -i - ~/Library/Mobile\ Documents/com~apple~CloudDocs/Backups/Vaultwarden/vaultwarden-YYYYmmdd-HHMMSS.tar.gz.age | tar -tzf -
+```
+
 Vaultwarden 복원
 
+0. 개인키를 파일로 저장하고(`chmod 600 key.txt`) 백업을 풉니다. 끝나면 두 파일을 지웁니다:
+   `age -d -i key.txt -o vaultwarden.tar.gz vaultwarden-YYYYmmdd-HHMMSS.tar.gz.age`
 1. `docker stop vaultwarden`
 2. `~/Library/Application Support/Vaultwarden` 의 `db.sqlite3`, `db.sqlite3-wal`, `db.sqlite3-shm` 을 치웁니다.
-3. 백업 묶음을 그 자리에 풉니다: `tar -xzf vaultwarden-YYYYmmdd-HHMMSS.tar.gz -C ~/Library/Application\ Support/Vaultwarden`
+3. 백업 묶음을 그 자리에 풉니다: `tar -xzf vaultwarden.tar.gz -C ~/Library/Application\ Support/Vaultwarden`
 4. `docker start vaultwarden`
 
 Home Assistant 복원

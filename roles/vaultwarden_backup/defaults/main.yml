@@ -1,5 +1,6 @@
 ---
-# Vaultwarden 데이터를 매일(그리고 로그인 때 한 번) 날짜별 tar.gz 로 백업한다.
+# Vaultwarden 데이터를 매일(그리고 로그인 때 한 번) 날짜별 tar.gz 로 묶고 age 로
+# 암호화해 백업한다.
 #
 # 이 기계가 망가지면 Vaultwarden 의 금고도 함께 사라진다. 클라이언트에 캐시가 남아 있긴
 # 하지만 읽기 전용이고, 첨부 파일·Send 는 서버에만 있다. 그래서 기계 밖(기본은 iCloud
@@ -11,6 +12,11 @@ vaultwarden_backup_source: "{{ vaultwarden_data_directory }}"
 # 백업을 둘 곳. iCloud Drive 의 로컬 폴더에 두면 macOS 가 알아서 올린다.
 vaultwarden_backup_destination: >-
   {{ ansible_facts['user_dir'] }}/Library/Mobile Documents/com~apple~CloudDocs/Backups/Vaultwarden
+
+# 백업을 잠그는 age 공개키(age1…). 비밀이 아니다. 푸는 개인키는 이 기계에 두지 않고 금고와
+# 금고 밖 한 곳에 둔다. 비어 있으면 역할이 만드는 방법을 알려 주고 멈춘다.
+vaultwarden_backup_age_recipient: ""
+vaultwarden_backup_age_path: /opt/homebrew/bin/age
 
 # 남길 백업 개수. 하루 한 번 + 로그인 때마다 하나씩 생기므로 대략 그만큼의 날.
 vaultwarden_backup_retention: 30

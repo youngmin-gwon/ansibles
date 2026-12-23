@@ -15,6 +15,24 @@
     quiet: true
   tags: macos, vaultwarden_backup
 
+- name: Ensure age is installed
+  community.general.homebrew:
+    name: age
+    state: present
+  become: false
+  tags: macos, vaultwarden_backup
+
+# age 를 깐 다음에 본다. 키를 만들려면 age-keygen 이 먼저 있어야 한다. 여기서 멈추면
+# 이미 돌고 있는 백업은 그대로다.
+- name: Require the age recipient
+  ansible.builtin.assert:
+    that: vaultwarden_backup_age_recipient is match('^age1[0-9a-z]+$')
+    fail_msg: >-
+      vaultwarden_backup_age_recipient 에 age 공개키(age1…)가 없습니다. 만드는 방법은
+      README 의 "Vaultwarden 백업 암호화 키" 를 보세요.
+    quiet: true
+  tags: macos, vaultwarden_backup
+
 - name: Ensure the backup script, log and destination directories exist
   ansible.builtin.file:
     path: "{{ item }}"
@@ -52,6 +70,8 @@
       EnvironmentVariables:
         VW_BACKUP_SOURCE: "{{ vaultwarden_backup_source | trim }}"
         VW_BACKUP_DEST: "{{ vaultwarden_backup_destination | trim }}"
+        VW_BACKUP_AGE_RECIPIENT: "{{ vaultwarden_backup_age_recipient }}"
+        VW_BACKUP_AGE: "{{ vaultwarden_backup_age_path }}"
         VW_BACKUP_RETENTION: "{{ vaultwarden_backup_retention | int }}"
         VW_BACKUP_CONTAINER: "{{ vaultwarden_backup_container }}"
         VW_BACKUP_DOCKER: "{{ vaultwarden_backup_docker_path }}"
