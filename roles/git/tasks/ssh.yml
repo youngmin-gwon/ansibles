@@ -9,6 +9,25 @@
   become: false
   tags: unix
 
+# github 역할이 키를 만든다. --check 에서는 그 역할도 키를 만들지 않으므로, 새 기기라면
+# 키에 기대는 아래 설정은 판단할 수 없다. 알리고 이 역할을 끝낸다(ssh.yml 이 마지막이다).
+- name: Stop the check run where the new keys would be needed
+  when:
+    - ansible_check_mode
+    - ssh_key_files.results | rejectattr('stat.exists') | list | length > 0
+  tags: unix
+  block:
+    - name: Say what a real run would do next
+      ansible.builtin.debug:
+        msg: >-
+          GitHub 키가 아직 없습니다. 실제 실행에서는 github 역할이 만든 뒤 서명 설정과
+          allowed_signers 를 씁니다.
+      tags: unix
+
+    - name: End the git role for this check run
+      ansible.builtin.meta: end_role
+      tags: unix
+
 - name: Require the per-device GitHub SSH keys created by the github role
   ansible.builtin.assert:
     that:

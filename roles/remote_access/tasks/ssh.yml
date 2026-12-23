@@ -78,9 +78,12 @@
       remote_access_ssh_enabled is false, but this run came in over ssh
       ({{ lookup('env', 'SSH_CONNECTION') }}). Turning sshd off now would cut that
       session, so it is left as is. Run again from the Mac itself or over RustDesk.
+  # 이미 꺼져 있으면 할 일이 없으니 알릴 것도 없다.
   when:
     - not (remote_access_ssh_enabled | bool)
     - lookup('env', 'SSH_CONNECTION') | length > 0
+    - remote_access_sshd.rc == 0
+      or remote_access_disabled.stdout is search('"com\.openssh\.sshd"\s*=>\s*enabled')
   tags: macos, remote_access, privileged
 
 - name: Mark sshd as disabled in launchd

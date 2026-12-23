@@ -9,6 +9,15 @@
   when: ansible_facts['os_family'] == "Debian"
   tags: debian
 
+# --tags 로 이 역할만 돌려도 링크를 둘 곳이 있게 한다(평소에는 zsh 역할이 먼저 만든다).
+- name: Ensure the config directory exists
+  ansible.builtin.file:
+    path: "{{ dotfiles_directory_path }}"
+    state: directory
+    mode: "0755"
+  become: false
+  tags: unix
+
 - name: Link config file from role files to local destination when local
   ansible.builtin.file:
     src: "{{ role_path }}/files/config.toml"
@@ -21,7 +30,7 @@
   become: false
   tags: unix
 
-- name: Copy config file from role files to local destination when local
+- name: Copy config file from role files to local destination when not local
   ansible.builtin.copy:
     src: "{{ role_path }}/files/config.toml"
     dest: "{{ dotfiles_directory_path }}/starship.toml"

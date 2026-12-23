@@ -120,6 +120,35 @@
     label: "{{ github_device_key.purpose }}"
   tags: unix
 
+# --check 에서는 새 키가 실제로 생기지 않는다. 그 키를 올리고 확인하는 뒤의 단계는
+# 판단할 거리가 없으므로, 무엇을 할지 알리고 이 역할을 여기서 끝낸다.
+- name: Look for the device keys after the check run
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - "{{ github_ssh_auth_public_key_path }}"
+    - "{{ github_ssh_signing_public_key_path }}"
+  register: github_public_key_files
+  become: false
+  tags: unix
+
+- name: Stop the check run where the new keys would be needed
+  when:
+    - ansible_check_mode
+    - github_public_key_files.results | rejectattr('stat.exists') | list | length > 0
+  tags: unix
+  block:
+    - name: Say what a real run would do next
+      ansible.builtin.debug:
+        msg: >-
+          {{ github_public_key_files.results | rejectattr('stat.exists') | map(attribute='item') | join(', ') }}
+          이(가) 아직 없습니다. 실제 실행은 키를 만들어 GitHub 에 올리고 접속을 확인합니다.
+      tags: unix
+
+    - name: End the github role for this check run
+      ansible.builtin.meta: end_role
+      tags: unix
+
 - name: Name the keys after this machine
   ansible.builtin.command: scutil --get ComputerName
   register: github_computer_name
