@@ -1,0 +1,47 @@
+---
+- name: Check whether Claude Code is installed
+  ansible.builtin.stat:
+    path: "{{ claude_code_path }}"
+    # 링크만 남고 실행 파일이 없으면 다시 깐다.
+    follow: true
+  register: claude_code_binary
+  become: false
+  tags: claude_code
+
+- name: Install Claude Code with the official installer
+  when: not claude_code_binary.stat.exists
+  become: false
+  tags: claude_code
+  block:
+    - name: Create a temporary directory for the installer
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: claude-code
+      register: claude_code_temporary
+
+    # 파이프로 바로 넘기지 않는다. 받다가 끊기면 반쪽짜리 스크립트가 실행된다.
+    - name: Download the installer
+      ansible.builtin.get_url:
+        url: "{{ claude_code_installer_url }}"
+        dest: "{{ claude_code_temporary.path }}/install.sh"
+        mode: "0600"
+      when: not ansible_check_mode
+
+    - name: Run the installer
+      ansible.builtin.command:
+        argv: [/bin/bash, "{{ claude_code_temporary.path }}/install.sh"]
+        creates: "{{ claude_code_path }}"
+  always:
+    - name: Remove the temporary directory
+      ansible.builtin.file:
+        path: "{{ claude_code_temporary.path }}"
+        state: absent
+      when: claude_code_temporary.path is defined
+
+# 공식본이 깔린 뒤에 지운다. 설치가 실패하면 여기까지 오지 않아 옛것이 남는다.
+- name: Remove the Homebrew build of Claude Code
+  community.general.homebrew_cask:
+    name: claude-code
+    state: absent
+  become: false
+  tags: claude_code

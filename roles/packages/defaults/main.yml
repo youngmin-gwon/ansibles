@@ -43,7 +43,6 @@ packages_casks:
   - antigravity-ide
   - antigravity-cli
   - codex
-  - claude-code
   - font-jetbrains-mono-nerd-font
   - swiftformat-for-xcode
   - rustdesk

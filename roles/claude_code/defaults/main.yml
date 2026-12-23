@@ -1,0 +1,8 @@
+---
+# Claude Code 를 공식 설치 스크립트로 깐다. Homebrew cask 는 새 버전이 늦게 올라와 쓰지 않고,
+# 남아 있으면 지운다. dev 기기에만 돈다(site.yml).
+#
+# 없을 때만 깐다. 깐 뒤의 업데이트는 Claude Code 가 스스로 한다. 스크립트는 받은 실행 파일의
+# SHA-256 을 확인하고 사용자 폴더에만 깐다(sudo 없음). PATH 는 zsh 역할이 넣는다.
+claude_code_installer_url: https://claude.ai/install.sh
+claude_code_path: "{{ home_path }}/.local/bin/claude"

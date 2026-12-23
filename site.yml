@@ -62,6 +62,7 @@
   environment: *homebrew_environment
   roles:
     - { role: packages, tags: packages }
+    - { role: claude_code, tags: claude_code }
     - { role: antigravity, tags: antigravity }
     - { role: language_manager, tags: language_manager }
     - { role: rust, tags: rust }
