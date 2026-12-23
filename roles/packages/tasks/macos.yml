@@ -5,6 +5,26 @@
 # 예전에는 HOMEBREW_NO_REQUIRE_TAP_TRUST 로 확인 자체를 껐는데, Homebrew 가 그 변수를
 # 없애면서 경고를 내고 homebrew 모듈이 그 경고에 실패했다. 이제는 목록에 실제로 있는
 # tap 만 골라 믿는다(brew trust). 읽기는 --check 에서도 돈다.
+#
+# tap 도 저절로 붙지 않는다. 없으면 "requires the tap" 으로 실패하므로 먼저 붙인다.
+- name: Work out the taps the package list uses
+  ansible.builtin.set_fact:
+    packages_taps: >-
+      {{ packages_formulae
+         | select('match', '^[^/]+/[^/]+/')
+         | map('regex_replace', '^([^/]+/[^/]+)/.*$', '\1')
+         | unique | list }}
+  tags: macos
+
+- name: Add the taps the package list uses
+  community.general.homebrew_tap:
+    name: "{{ packages_taps }}"
+    state: present
+  register: packages_taps_added
+  when: packages_taps | length > 0
+  become: false
+  tags: macos
+
 - name: Read the taps Homebrew trusts
   ansible.builtin.command:
     argv: [brew, trust, --json=v1]
@@ -17,12 +37,7 @@
 - name: Trust the taps the package list uses
   ansible.builtin.command:
     argv: [brew, trust, --tap, "{{ item }}"]
-  loop: >-
-    {{ packages_formulae
-       | select('match', '^[^/]+/[^/]+/')
-       | map('regex_replace', '^([^/]+/[^/]+)/.*$', '\\1')
-       | unique
-       | difference((packages_trust.stdout | from_json).taps | default([])) }}
+  loop: "{{ packages_taps | difference((packages_trust.stdout | from_json).taps | default([])) }}"
   changed_when: true
   become: false
   tags: macos
@@ -30,7 +45,10 @@
 - name: Install Homebrew packages
   community.general.homebrew:
     state: present
-    name: "{{ packages_formulae }}"
+    # --check 에서 tap 이 아직 없으면 그 안의 formula 는 찾을 수 없어 실패한다. 그때만 뺀다.
+    name: >-
+      {{ packages_formulae | reject('match', '^[^/]+/[^/]+/')
+         if ansible_check_mode and packages_taps_added is changed else packages_formulae }}
     upgrade_all: false
   become: false
   tags: macos

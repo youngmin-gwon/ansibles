@@ -1,25 +1,21 @@
 ---
-# Homebrew formula(개발 기기). 모든 기기에 두는 일반 CLI 도구는 package_manager 역할에 있다.
+# Homebrew formula(개발 기기). 모든 기기에 두는 일반 CLI 도구는 package_manager 역할에, 자기 역할이
+# 있는 도구(starship, lsd, yazi 가 쓰는 fzf·ffmpeg·imagemagick 등)는 그 역할에 있다.
 # CocoaPods 는 두지 않는다. iOS 의존성은 Swift Package Manager 로 받는다(Flutter 3.44 부터 기본).
 packages_formulae:
   - curl
   - bash-language-server
   - entr
-  - ffmpeg
-  - fzf
   - lcov
   - llvm
   - fastfetch
   - protobuf
   - shellcheck
-  - lsd
   - zellij
   - ghostscript
-  - imagemagick
   # mise 는 여기 두지 않는다. language_manager 역할이 설치하고, 셸 활성화와 asdf 제거까지
   # 한 묶음으로 다룬다 — 설치만 따로 떨어져 있으면 절반만 된 상태가 생긴다.
   - awk
-  - starship
   - gitmoji
   - marksman
   - mas
