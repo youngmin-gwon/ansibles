@@ -23,6 +23,12 @@ utm_auto_terminate: false
 #   autostart_name  (선택) 이 VM 을 켜 두는 autostart 항목의 이름. 주면 VM 을 끄고 다시
 #             켜는 동안 그 항목을 멈춰 둔다(group_vars/all/paths.yml 의 autostart_pause_directory).
 #             안 그러면 감시 에이전트가 꺼진 VM 을 보고 도중에 다시 켠다.
+#   sound     false 면 소리 장치를 모두 지운다. 화면 없이 도는 VM 은 소리를 받을 곳이 없고,
+#             UTM 의 SPICE 소리 출력이 받는 쪽 없이 쌓이다 QEMU 를 abort 시킨 적이 있다
+#             (2026-12-23). AppleScript API 에 소리 항목이 없어, 이것만은 UTM 을 끄고
+#             설정 파일(config.plist)을 직접 고친다. 고치기 전 파일은 config.plist.before-ansible
+#             로 한 번 남긴다.
+#   path      (선택) VM 번들(.utm) 경로. 기본은 utm_documents_directory/<name>.utm.
 #   usb       VM 에 붙일 USB 장치 "VID:PID" 목록(utmctl usb list). 실행 때 붙인다.
 #             재부팅 뒤 다시 붙이는 것은 autostart 의 utm_vm 항목(같은 usb 키)이 한다.
 utm_vms: []
@@ -35,3 +41,9 @@ utm_restart_to_apply: true
 utm_stop_timeout: 180
 
 utm_utmctl_path: /Applications/UTM.app/Contents/MacOS/utmctl
+
+# UTM 이 VM 번들을 두는 기본 위치(샌드박스 컨테이너 안).
+utm_documents_directory: "{{ ansible_facts['user_dir'] }}/Library/Containers/com.utmapp.UTM/Data/Documents"
+
+# UTM 을 끄고 다시 띄울 때 기다리는 시간(초).
+utm_app_timeout: 60

@@ -16,6 +16,38 @@
          else dict(utm_vm_read.stdout_lines | map('regex_findall', '^([^=]+)=(.*)$') | map('first')) }}
   tags: macos, utm
 
+- name: Work out what to change | {{ utm_vm.name }}
+  ansible.builtin.set_fact:
+    utm_vm_config_path: "{{ utm_vm.path | default(utm_documents_directory ~ '/' ~ utm_vm.name ~ '.utm') }}/config.plist"
+  tags: macos, utm
+
+# 소리 장치는 AppleScript 로 읽을 수 없어 설정 파일에서 센다(raw 는 배열의 개수를 낸다).
+- name: Count the sound devices | {{ utm_vm.name }}
+  ansible.builtin.command:
+    argv: [plutil, -extract, Sound, raw, -o, "-", "{{ utm_vm_config_path }}"]
+  register: utm_vm_sound_count
+  when:
+    - utm_vm_state | length > 0
+    - utm_vm.sound is defined
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: false
+  tags: macos, utm
+
+- name: Decide which settings differ | {{ utm_vm.name }}
+  ansible.builtin.set_fact:
+    utm_vm_needs_script_change: >-
+      {{ utm_vm_state | length > 0
+         and ((utm_vm.headless | default(false) and utm_vm_state.displays | int > 0)
+              or (utm_vm.serial | default(false) and utm_vm_state.pty_serials | int == 0)) }}
+    utm_vm_needs_sound_change: >-
+      {{ utm_vm_state | length > 0
+         and utm_vm.sound is defined and not utm_vm.sound
+         and utm_vm_sound_count.rc | default(1) == 0
+         and utm_vm_sound_count.stdout | trim | int > 0 }}
+  tags: macos, utm
+
 - name: Report a VM that does not exist yet | {{ utm_vm.name }}
   ansible.builtin.debug:
     msg: >-
@@ -25,10 +57,7 @@
   tags: macos, utm
 
 - name: Bring the VM in line | {{ utm_vm.name }}
-  when:
-    - utm_vm_state | length > 0
-    - (utm_vm.headless | default(false) and utm_vm_state.displays | int > 0)
-      or (utm_vm.serial | default(false) and utm_vm_state.pty_serials | int == 0)
+  when: utm_vm_needs_script_change | bool or utm_vm_needs_sound_change | bool
   tags: macos, utm
   block:
     - name: Report that the VM must stop to change | {{ utm_vm.name }}
@@ -119,6 +148,7 @@
           become: false
 
         - name: Change the VM settings | {{ utm_vm.name }}
+          when: utm_vm_needs_script_change | bool
           ansible.builtin.command:
             argv:
               - osascript
@@ -129,6 +159,75 @@
               - "{{ '1' if utm_vm.serial | default(false) else '0' }}"
           changed_when: true
           timeout: 60
+          become: false
+
+        # 소리 장치는 설정 파일을 직접 고친다. UTM 이 떠 있으면 메모리의 설정을 다시 저장하며
+        # 덮어쓸 수 있으므로 UTM 을 끄고 고친 뒤 다시 띄운다. VM 은 이미 꺼져 있다.
+        - name: Keep a copy of the VM settings before editing the file | {{ utm_vm.name }}
+          ansible.builtin.copy:
+            src: "{{ utm_vm_config_path }}"
+            dest: "{{ utm_vm_config_path }}.before-ansible"
+            remote_src: true
+            force: false
+            mode: "0644"
+          when: utm_vm_needs_sound_change | bool
+          become: false
+
+        - name: Quit UTM | {{ utm_vm.name }}
+          ansible.builtin.command:
+            argv: [osascript, -e, 'tell application "UTM" to quit']
+          when: utm_vm_needs_sound_change | bool
+          changed_when: true
+          timeout: 60
+          become: false
+
+        - name: Wait for UTM to quit | {{ utm_vm.name }}
+          ansible.builtin.command:
+            argv: [pgrep, -x, UTM]
+          register: utm_app_running
+          until: utm_app_running.rc != 0
+          retries: "{{ (utm_app_timeout / 2) | int }}"
+          delay: 2
+          when:
+            - utm_vm_needs_sound_change | bool
+            - not ansible_check_mode
+          changed_when: false
+          failed_when: false
+          become: false
+
+        - name: Stop when UTM did not quit | {{ utm_vm.name }}
+          ansible.builtin.assert:
+            that:
+              - utm_app_running is skipped or utm_app_running.rc != 0
+            fail_msg: UTM 이 {{ utm_app_timeout }}초 안에 끝나지 않아 설정 파일을 고치지 않았습니다.
+            quiet: true
+
+        - name: Remove the sound devices | {{ utm_vm.name }}
+          ansible.builtin.command:
+            argv: [plutil, -replace, Sound, -json, "[]", "{{ utm_vm_config_path }}"]
+          when: utm_vm_needs_sound_change | bool
+          changed_when: true
+          become: false
+
+        - name: Start UTM again | {{ utm_vm.name }}
+          ansible.builtin.command:
+            argv: [/usr/bin/open, -g, -a, UTM]
+          when: utm_vm_needs_sound_change | bool
+          changed_when: true
+          become: false
+
+        - name: Wait for UTM to answer | {{ utm_vm.name }}
+          ansible.builtin.command:
+            argv: [osascript, "{{ role_path }}/files/utm.applescript", state, "{{ utm_vm.name }}"]
+          register: utm_app_answer
+          until: utm_app_answer.rc == 0
+          retries: "{{ (utm_app_timeout / 2) | int }}"
+          delay: 2
+          when:
+            - utm_vm_needs_sound_change | bool
+            - not ansible_check_mode
+          changed_when: false
+          timeout: 30
           become: false
 
         # 켜져 있던 VM 만 다시 켠다. --hide 는 UTM 본체 창을 숨긴다.

@@ -28,6 +28,7 @@ utm_vms:
   - name: "{{ homeassistant_vm_name }}"
     headless: true
     serial: true
+    sound: false
     usb: "{{ homeassistant_vm_usb_devices }}"
     # HAOS 는 UTM 의 ACPI 전원 끄기 요청을 무시한다. HA 의 SSH 앱(homeassistant_backup 이
     # 쓰는 키)으로 들어가 Supervisor 에 종료를 시킨다 — 앱과 Core 를 정리한 뒤 OS 가 꺼진다.

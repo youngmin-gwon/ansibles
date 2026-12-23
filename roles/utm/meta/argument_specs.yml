@@ -32,6 +32,10 @@ argument_specs:
             default: []
           autostart_name:
             type: str
+          sound:
+            type: bool
+          path:
+            type: str
       utm_restart_to_apply:
         type: bool
       utm_stop_timeout:
@@ -40,3 +44,7 @@ argument_specs:
         type: str
       autostart_pause_directory:
         type: str
+      utm_documents_directory:
+        type: str
+      utm_app_timeout:
+        type: int
