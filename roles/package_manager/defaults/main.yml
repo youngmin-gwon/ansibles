@@ -1,3 +1,17 @@
 ---
 # Apple Silicon 의 Homebrew 기본 위치. 다른 곳에 두면 bottle 을 못 쓰고 소스로 빌드한다.
 package_manager_homebrew_prefix: /opt/homebrew
+
+# 모든 기기에 두는 일반 CLI 도구. 서버도 RustDesk 로 들어가 손볼 때 쓴다. 개발 도구는
+# packages 역할(dev 만), yazi 가 쓰는 fzf·zoxide·fd 등은 yazi 역할에 있다.
+package_manager_formulae:
+  - coreutils
+  - ncdu
+  # tldr 의 공식 클라이언트. 예전 formula "tldr" 은 Homebrew 에서 빠졌다.
+  - tlrc
+  - tmux
+  - tree
+  - wget
+
+# 그룹마다 더 둘 앱(cask). 개발 기기의 앱 목록은 packages 역할에 따로 있다.
+package_manager_casks: []

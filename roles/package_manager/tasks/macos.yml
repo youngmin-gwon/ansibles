@@ -85,3 +85,32 @@
 
 # Homebrew 를 셸 PATH 에 넣는 일은 zsh 역할(00-homebrew.zsh)이 한다. 셸 설정 파일은
 # zsh 역할과 각 역할의 조각 파일만 쓴다.
+
+# Homebrew 에서 빠진 옛 tldr 가 깔려 있으면 homebrew 모듈이 "No such keg" 로 실패하고,
+# 같은 이름의 실행 파일을 두는 tlrc 와도 부딪친다. 남아 있을 때만 지운다.
+- name: Remove the old tldr formula that Homebrew dropped
+  ansible.builtin.command:
+    argv: [brew, uninstall, --formula, tldr]
+    removes: "{{ package_manager_homebrew_prefix }}/Cellar/tldr"
+  environment:
+    HOMEBREW_NO_ENV_HINTS: "1"
+  become: false
+  tags: macos
+
+- name: Install the CLI tools every machine has
+  community.general.homebrew:
+    name: "{{ package_manager_formulae }}"
+    state: present
+  become: false
+  tags: macos
+
+- name: Install the apps of this group
+  community.general.homebrew_cask:
+    name: "{{ package_manager_casks }}"
+    state: present
+    install_options:
+      # 손으로 먼저 깔아 둔 앱은 지우고 다시 받지 않고 그대로 brew 관리로 넘긴다.
+      - adopt
+  when: package_manager_casks | length > 0
+  become: false
+  tags: macos

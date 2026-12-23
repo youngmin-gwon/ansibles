@@ -19,40 +19,8 @@
   become: false
   tags: macos
 
-# asdf 와 mise 를 함께 켜 두면 셰임이 PATH 에서 서로를 가린다. 패키지를 지워 하나만 남긴다.
-# ~/.asdf 아래 설치물은 건드리지 않으므로, 되돌리려면 `brew install asdf` 한 번이면 된다.
-- name: Remove asdf in macOS
-  community.general.homebrew:
-    state: absent
-    name: asdf
-  become: false
-  tags: macos
-
-# direnv 도 함께 걷어낸다. mise 가 디렉터리별 환경 변수를 직접 다루기 때문이다
-# (mise.toml 의 [env], 그리고 mise.local.toml 은 커밋하지 않는 쪽).
-#
-# 쓰던 .envrc 두 개는 정적 export 와 `$(asdf where flutter)` 한 줄뿐이었다.
-# source_up·dotenv·PATH_add·layout 같은 direnv 고유 기능은 한 곳도 쓰지 않았으므로
-# 남겨 둘 이유가 없다.
-#
-# 다만 그 한 줄은 글자 그대로 옮기면 안 된다. mise 설정 안에서
-#
-#     {{ exec(command='mise where flutter') }}
-#
-# 이라고 쓰면 mise 가 설정을 읽다가 mise 를 부르고, 그 자식이 같은 설정을 다시 읽으면서
-# 무한히 번진다. 프로세스 한도에 닿아 EAGAIN(os error 35) 으로 무너지고, 화면에는
-# "failed to parse template" 이 중첩된 수만큼 찍힌다. direnv 는 asdf 라는 별개 프로그램을
-# 불렀기 때문에 같은 모양이 성립했던 것이다.
-#
-# 애초에 그 줄이 필요 없다. mise 는 도구의 bin 을 알아서 PATH 에 넣고, flutter 는 자기
-# 위치에서 SDK 루트를 찾는다. 도구 경로가 정말 필요하면 exec 대신 그 값을 쓰는 쪽에서
-# 구하는 게 맞다.
-- name: Remove direnv in macOS
-  community.general.homebrew:
-    state: absent
-    name: direnv
-  become: false
-  tags: macos
+# asdf·direnv 는 legacy_cleanup 이 지운다(group_vars/all). asdf 와 mise 를 함께 켜 두면 셰임이
+# PATH 에서 서로를 가리고, 디렉터리별 환경 변수는 mise 가 직접 다룬다(mise.toml 의 [env]).
 
 # mise 가 고른 언어 버전을 PATH 에 올린다. Homebrew(00) 다음, 도구(40~) 앞. zsh 설정은
 # 이 역할의 파일 하나에 통째로 쓴다(구조는 roles/zsh/tasks/main.yml).

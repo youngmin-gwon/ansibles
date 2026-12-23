@@ -30,3 +30,4 @@ legacy_cleanup_launch_agents: []
 #   launchd  (선택) /Library/LaunchDaemons·/Library/LaunchAgents 에 있는 라벨.
 #            uninstall.launchctl 과 그 pkg 가 깐 LaunchAgent.
 legacy_cleanup_casks: []
+legacy_cleanup_group_casks: []

@@ -4,6 +4,7 @@
 - name: Combine the formula lists of every machine and of this group
   ansible.builtin.set_fact:
     legacy_cleanup_formulae_merged: "{{ (legacy_cleanup_formulae + legacy_cleanup_group_formulae) | unique }}"
+    legacy_cleanup_casks_merged: "{{ legacy_cleanup_casks + legacy_cleanup_group_casks }}"
   tags: macos, legacy_cleanup
 
 # 사용자 LaunchAgent 부터 내린다. formula 를 먼저 지우면 에이전트가 없는 실행 파일을
@@ -43,18 +44,42 @@
     label: "{{ item.item }}"
   tags: macos, legacy_cleanup
 
+# homebrew 모듈을 쓰지 않는다. 그 모듈은 먼저 brew info 로 formula 를 찾는데, Homebrew 에서
+# 빠진 formula(neofetch·tldr 처럼 오래 안 쓰던 것이 그렇다)는 "No such keg" 로 실패한다.
+# 치울 것은 대개 그런 것이다. 설치된 폴더가 있을 때만 지우므로 몇 번을 돌려도 같다.
 - name: Uninstall unused Homebrew formulae
-  community.general.homebrew:
-    name: "{{ legacy_cleanup_formulae_merged }}"
-    state: absent
+  ansible.builtin.command:
+    argv: [brew, uninstall, --formula, "{{ item }}"]
+    removes: /opt/homebrew/Cellar/{{ item }}
+  loop: "{{ legacy_cleanup_formulae_merged }}"
+  environment:
+    HOMEBREW_NO_ENV_HINTS: "1"
   become: false
-  when: legacy_cleanup_formulae_merged | length > 0
   tags: macos, legacy_cleanup
 
 - name: Uninstall unused Homebrew casks
   ansible.builtin.include_tasks: cask.yml
-  loop: "{{ legacy_cleanup_casks }}"
+  loop: "{{ legacy_cleanup_casks_merged }}"
   loop_control:
     loop_var: legacy_cleanup_cask
     label: "{{ legacy_cleanup_cask.name }}"
   tags: macos, legacy_cleanup, privileged
+
+# 지운 도구들이 끌고 왔던 라이브러리(ffmpeg 의 코덱, python 등)는 "의존성으로 깔린 것"으로
+# 남는다. 이제 아무도 쓰지 않는 것만 지운다(사람이 직접 깐 것은 건드리지 않는다).
+- name: List the dependencies nothing needs any more
+  ansible.builtin.command:
+    argv: [brew, autoremove, --dry-run]
+  register: legacy_cleanup_autoremove
+  changed_when: false
+  check_mode: false
+  become: false
+  tags: macos, legacy_cleanup
+
+- name: Remove the dependencies nothing needs any more
+  ansible.builtin.command:
+    argv: [brew, autoremove]
+  when: legacy_cleanup_autoremove.stdout is search('Would autoremove')
+  changed_when: true
+  become: false
+  tags: macos, legacy_cleanup

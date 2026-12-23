@@ -19,3 +19,14 @@ legacy_cleanup_formulae:
   # github 역할의 키 등록이 "illegal option" 으로 실패했다. FIDO2 보안 키(-sk)를 쓰게
   # 되면 다시 생각한다.
   - openssh
+  # 언어 런타임은 mise 가 관리한다(roles/language_manager). 함께 켜 두면 셰임이 서로를 가린다.
+  - asdf
+  # 디렉터리별 환경 변수도 mise 가 다룬다(mise.toml 의 [env]).
+  - direnv
+  # iOS 의존성은 Swift Package Manager 로 받는다. CocoaPods 저장소는 2026-12 부터 읽기 전용이다.
+  - cocoapods
+
+# 모든 기기에서 치울 앱. 한 그룹에서만 치울 것은 legacy_cleanup_group_casks 에 적는다.
+legacy_cleanup_casks:
+  # Android SDK 는 Android CLI(android-cli cask, roles/android)가 받는다.
+  - name: android-commandlinetools

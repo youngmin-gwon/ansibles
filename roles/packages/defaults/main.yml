@@ -1,21 +1,17 @@
 ---
-# Homebrew formula.
+# Homebrew formula(개발 기기). 모든 기기에 두는 일반 CLI 도구는 package_manager 역할에 있다.
+# CocoaPods 는 두지 않는다. iOS 의존성은 Swift Package Manager 로 받는다(Flutter 3.44 부터 기본).
 packages_formulae:
-  - coreutils
   - curl
-  - wget
   - bash-language-server
   - entr
   - ffmpeg
   - fzf
   - lcov
   - llvm
-  - ncdu
   - fastfetch
   - protobuf
   - shellcheck
-  - tldr
-  - tree
   - lsd
   - zellij
   - ghostscript
@@ -27,7 +23,6 @@ packages_formulae:
   - gitmoji
   - marksman
   - mas
-  - cocoapods
   - qemu
   - docker
   - colima

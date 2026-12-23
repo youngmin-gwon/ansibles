@@ -148,7 +148,34 @@ legacy_cleanup_group_formulae:
   # 시리얼-네트워크 중계. formula 는 이미 지워졌는데 서비스 plist 가 남아 없는 실행
   # 파일을 계속 다시 띄우려 하고 있었다.
   - ser2net
-legacy_cleanup_casks:
+  # 개발 기기의 도구가 예전에 서버에도 깔려 있었다. 서버에서는 쓰지 않는다.
+  # (이것들이 끌고 온 라이브러리·python 등은 legacy_cleanup 의 brew autoremove 가 치운다.)
+  - awk
+  - bash-language-server
+  - curl
+  - docker-compose
+  - entr
+  - ghostscript
+  - git-crypt
+  - gitmoji
+  - lcov
+  - llvm
+  - marksman
+  - mas
+  # Python 은 uv 가 받아 쓴다(pyproject.toml). Homebrew 의 python 은 개발 도구가 끌고 왔던 것이다.
+  # python@3.13 은 root 소유 파일이 섞여 있어 brew 가 sudo 없이 못 지운다(pkgconf 는 그것의
+  # 빌드 의존성이라 함께 남는다). 손으로: sudo rm -rf /opt/homebrew/Cellar/python@3.13 후
+  # brew uninstall pkgconf.
+  - python@3.14
+  - neofetch
+  - protobuf
+  # UTM 은 자기 QEMU 를 앱 안에 갖고 있다.
+  - qemu
+  - shellcheck
+  - tcping
+  - zellij
+# group_vars/all 의 legacy_cleanup_casks 에 더해 치운다.
+legacy_cleanup_group_casks:
   # X11 서버. 쓰는 앱이 없다. .pkg 로 깔려 root 소유 파일과 LaunchDaemon 이 있다.
   - name: xquartz
     pkgs:
@@ -156,6 +183,28 @@ legacy_cleanup_casks:
     launchd:
       - org.xquartz.privileged_startx
       - org.xquartz.startx
+  # 개발 기기에서 옮겨 온 앱. 서버에서는 쓰지 않는다. 남기는 앱은 아래 package_manager_casks.
+  - name: android-studio
+  - name: figma
+    launchd:
+      - com.figma.Desktop.ShipIt
+  - name: swiftformat-for-xcode
+  - name: claude
+  - name: google-chrome
+  - name: keka
+  - name: localsend
+  - name: openinterminal
+  - name: bitwarden
+  - name: vial
+  - name: font-jetbrains-mono-nerd-font
+  - name: font-symbols-only-nerd-font
+
+# 서버에 남겨 두는 앱. 위에서 치우는 것과 나란히, 두기로 한 것도 적어 둔다.
+package_manager_casks:
+  - raycast
+  # RustDesk 로 들어와 쓰는 터미널. 지우면 이 터미널에 준 "UTM 제어" 권한도 함께 사라져
+  # utm 역할이 "Not authorized to send Apple events" 로 멈춘다(실제로 그랬다).
+  - ghostty
 
 # 실패 알림(roles/notify). 스크립트가 notify_command 를 부르면 HA 를 거쳐 휴대폰으로 간다.
 notify_directory: "{{ home_path }}/Library/Application Support/notify"
