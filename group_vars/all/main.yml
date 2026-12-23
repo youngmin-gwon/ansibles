@@ -1,5 +1,4 @@
 ---
-is_local_connection: "{{ ansible_connection == 'local' }}"
 timezone: "Asia/Seoul"
 
 # docker 는 colima 가 사용자 홈 아래에 만든 소켓으로 간다. launchd 로 도는 스크립트에는

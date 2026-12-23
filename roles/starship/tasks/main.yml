@@ -11,7 +11,7 @@
   become: false
   tags: unix
 
-- name: Link config file from role files to local destination when local
+- name: Link the starship config to this repository
   ansible.builtin.file:
     src: "{{ role_path }}/files/config.toml"
     dest: "{{ dotfiles_directory_path }}/starship.toml"
@@ -19,17 +19,6 @@
     mode: "0644"
     force: true
     follow: false
-  when: is_local_connection
-  become: false
-  tags: unix
-
-- name: Copy config file from role files to local destination when not local
-  ansible.builtin.copy:
-    src: "{{ role_path }}/files/config.toml"
-    dest: "{{ dotfiles_directory_path }}/starship.toml"
-    mode: "0644"
-    force: true
-  when: not is_local_connection
   become: false
   tags: unix
 
