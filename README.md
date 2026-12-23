@@ -1,6 +1,6 @@
 # Ansible
 
-macOS 개발 환경과 macOS 홈랩을 구성합니다. 저장소에는 개인 SSH/GPG
+macOS 개발 환경과 macOS 홈랩을 구성합니다. 저장소에는 개인 SSH
 비밀키나 Ansible Vault 암호문을 넣지 않습니다.
 
 ## 새 Mac 에서 시작하기
