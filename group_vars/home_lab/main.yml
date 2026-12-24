@@ -65,6 +65,9 @@ homeassistant_host: homeassistant.local
 homeassistant_port: 8123
 homeassistant_tailnet_port: 18123
 
+# BlueBubbles 앱 설정의 포트(앱 기본값). 플레이북이 바꾸지는 않는다.
+bluebubbles_port: 1234
+
 # tailnet 에 내보내는 서비스. tailnet 안에서만 보이고 인증서도 tailscale 이 받아 온다
 # (Funnel 은 쓰지 않는다). 새 서비스는 항목 하나를 더하면 된다.
 # 키 설명은 roles/tailscale/defaults/main.yml.
@@ -233,6 +236,9 @@ heartbeat_http_checks:
     url: "http://{{ homeassistant_host }}:{{ homeassistant_port }}/"
   - slug: vaultwarden
     url: "http://localhost:{{ vaultwarden_host_port }}/alive"
+  # autostart 가 다시 켜려다 계속 실패하거나, 앱은 떠 있는데 서버가 답하지 않는 것까지 본다.
+  - slug: bluebubbles
+    url: "http://localhost:{{ bluebubbles_port }}/"
 heartbeat_backups:
   - directory: "{{ vaultwarden_backup_destination }}"
     pattern: "vaultwarden-*.tar.gz.age"
