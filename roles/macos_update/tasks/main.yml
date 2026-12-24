@@ -1,0 +1,10 @@
+---
+- name: Decide whether macOS installs its updates by itself
+  community.general.osx_defaults:
+    domain: /Library/Preferences/com.apple.SoftwareUpdate
+    key: AutomaticallyInstallMacOSUpdates
+    type: bool
+    value: "{{ macos_update_install_automatically }}"
+    state: present
+  become: true
+  tags: macos, macos_update, privileged

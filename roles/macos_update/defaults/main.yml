@@ -1,0 +1,7 @@
+---
+# 서버의 macOS 업데이트를 스스로 설치하게 둘지. 끄는 것이 기본이다. 업데이트가 혼자 재부팅한 뒤
+# 로그인 화면이나 설정 화면에서 멈추면 Tailscale 이 뜨지 않아 원격으로 들어갈 수 없다. 업데이트는
+# 기계 앞에 있을 때 손으로 한다.
+#
+# 내려받기(AutomaticDownload)와 보안 대응(CriticalUpdateInstall)은 여기서 건드리지 않는다.
+macos_update_install_automatically: false

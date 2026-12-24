@@ -194,6 +194,7 @@ bar_token: "{{ lookup('secret', 'bar_token', required=true) }}"       # 없으�
 | --- | --- |
 | `legacy_cleanup` | 더 쓰지 않는 formula·cask·LaunchAgent 를 지우고, 그것들이 끌고 왔던 의존성을 `brew autoremove` 로 치웁니다. 모든 기기 공통 목록(openssh, asdf, direnv, CocoaPods, android-commandlinetools)은 `group_vars/all/main.yml`, 서버에서만 치우는 개발 도구·앱은 `group_vars/home_lab/main.yml` 의 `legacy_cleanup_group_*` 입니다. 서버에 남기는 앱(Raycast, Ghostty)은 같은 파일의 `package_manager_casks` 입니다 |
 | `power` | `pmset` 으로 잠자기 끔(sleep 0), 정전 뒤 자동 켜짐(autorestart 1), Wake on LAN(womp 1). 다른 값만 바꿉니다 |
+| `macos_update` | macOS 업데이트를 스스로 설치하지 않게 합니다. 혼자 재부팅하다 멈추면 원격으로 들어갈 수 없기 때문입니다. 내려받기와 보안 대응 업데이트는 그대로 둡니다. 업데이트는 기계 앞에 있을 때 손으로 합니다 |
 | `remote_access` | RustDesk 를 깔고, 원격 로그인(sshd)은 꺼 둡니다. 필요할 때만 `remote_access_ssh_enabled: true` |
 | `docker` · `vaultwarden` | colima 와 Vaultwarden 컨테이너 |
 | `notify` | 아래 스크립트가 실패하면 Home Assistant 를 거쳐 휴대폰(`notify.notify`)과 HA 화면 알림으로 알립니다. HA 에 자동화 "Mac mini 알림 (ansibles)" 를 직접 만들어 넣습니다. webhook id 는 이 Mac 에만 있습니다(`~/Library/Application Support/notify`) |
