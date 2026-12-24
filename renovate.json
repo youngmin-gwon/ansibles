@@ -6,22 +6,6 @@
   "description": [
     "버전을 못 박아 둔 것들의 새 버전을 PR 로 알린다. 저장소의 GitHub 앱(Renovate)이 읽는다.",
     "requirements.yml(Ansible collection), pyproject.toml·uv.lock(ansible-core 등), GitHub Actions 는 Renovate 가 스스로 찾는다.",
-    "Vaultwarden 이미지는 역할의 변수에 있어 아래 customManagers 로 알려 준다."
-  ],
-  "customManagers": [
-    {
-      "customType": "regex",
-      "description": "Vaultwarden 컨테이너 이미지(roles/vaultwarden/defaults/main.yml)",
-      "managerFilePatterns": ["/^roles/vaultwarden/defaults/main\\.yml$/"],
-      "matchStrings": ["vaultwarden_image: \"(?<depName>[^:\"]+):(?<currentValue>[^\"]+)\""],
-      "datasourceTemplate": "docker"
-    }
-  ],
-  "packageRules": [
-    {
-      "description": "Vaultwarden 은 금고 서버라 올리기 전에 릴리스 노트를 읽는다. 자동 병합하지 않는다.",
-      "matchPackageNames": ["vaultwarden/server"],
-      "automerge": false
-    }
+    "Vaultwarden 이미지는 서버가 스스로 올린다(roles/vaultwarden_update)."
   ]
 }

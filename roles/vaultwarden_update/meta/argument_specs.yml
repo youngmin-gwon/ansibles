@@ -1,0 +1,17 @@
+---
+argument_specs:
+  main:
+    short_description: Update the Vaultwarden container every day, and roll back when the new version fails
+    options:
+      vaultwarden_update_label:
+        type: str
+      vaultwarden_update_hour:
+        type: int
+      vaultwarden_update_minute:
+        type: int
+      vaultwarden_update_min_age_days:
+        type: int
+      vaultwarden_update_script_directory:
+        type: str
+      vaultwarden_update_log_directory:
+        type: str

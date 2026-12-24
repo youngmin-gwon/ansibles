@@ -1,0 +1,17 @@
+---
+# Vaultwarden 의 새 이미지를 매일 확인해 사람 손 없이 올린다. 순서와 되돌리는 방법은
+# files/vaultwarden-update.sh 머리말.
+#
+# 이미지를 새로 받는 것은 이 에이전트뿐이다. roles/vaultwarden 은 이미 받아 둔 latest 로
+# 컨테이너를 맞추기만 하므로 플레이북은 몇 번을 돌려도 같은 상태다.
+vaultwarden_update_label: local.vaultwarden-update
+
+# 매일 도는 시각. 백업(04:30)과 월요일 Homebrew 업데이트(05:00) 다음.
+vaultwarden_update_hour: 5
+vaultwarden_update_minute: 30
+
+# 나온 지 이만큼 지난 이미지만 올린다. 잘못 나온 버전은 대개 하루 이틀 안에 드러난다.
+vaultwarden_update_min_age_days: 2
+
+vaultwarden_update_script_directory: "{{ ansible_facts['user_dir'] }}/Library/Application Support/vaultwarden-update"
+vaultwarden_update_log_directory: "{{ ansible_facts['user_dir'] }}/Library/Logs/vaultwarden-update"

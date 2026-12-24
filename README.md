@@ -109,7 +109,7 @@ Ansible Vault 는 쓰지 않으므로 `-J`/`--ask-vault-pass` 는 필요 없습�
 ## 버전 올리기와 검사
 
 - GitHub Actions 가 push 와 PR 마다 ansible-lint, 플레이북 문법 검사, 스크립트 shellcheck 를 돌립니다.
-- 못 박아 둔 버전(Ansible collection, ansible-core, Vaultwarden 이미지, Actions)은 Renovate 가
+- 못 박아 둔 버전(Ansible collection, ansible-core, Actions)은 Renovate 가
   매주 월요일 PR 로 알립니다(`renovate.json`). 저장소에 Renovate GitHub 앱을 한 번 설치해야 합니다.
 
 ## 비밀값
@@ -199,6 +199,7 @@ bar_token: "{{ lookup('secret', 'bar_token', required=true) }}"       # 없으�
 | `notify` | 아래 스크립트가 실패하면 Home Assistant 를 거쳐 휴대폰(`notify.notify`)과 HA 화면 알림으로 알립니다. HA 에 자동화 "Mac mini 알림 (ansibles)" 를 직접 만들어 넣습니다. webhook id 는 이 Mac 에만 있습니다(`~/Library/Application Support/notify`) |
 | `homebrew_upgrade` | 매주 월요일 05:00 에 Homebrew formula 를 올립니다. 앱(cask)은 올리지 않고 새 버전이 생기면 알리기만 합니다 — UTM 을 올리면 HA VM 이 꺼지기 때문입니다 |
 | `vaultwarden_backup` | Vaultwarden 데이터를 매일 04:30 과 로그인 때 iCloud Drive 의 `Backups/Vaultwarden` 에 백업(최근 30개). 묶은 뒤 다시 풀어 DB 무결성 검사를 통과하면 age 공개키로 암호화해 남깁니다. 푸는 키는 서버에 없습니다 |
+| `vaultwarden_update` | 매일 05:30 에 Vaultwarden 새 이미지를 확인해 스스로 올립니다. 문제가 있으면 되돌리고 알립니다. 아래 "Vaultwarden 자동 업데이트" |
 | `autostart` | 로그인 때 colima·Home Assistant VM·BlueBubbles 를 켜고, 5분마다 살아 있는지 봅니다 |
 | `homeassistant_config` | HA 의 자동화·템플릿을 비공개 저장소(`~/homeassistant-config`)의 내용대로 맞춥니다. HA 가 받아들이지 않으면 되돌리고 멈추며, HA 를 재시작하지 않습니다. HA 화면에서 만든 자동화와 기기·연동은 건드리지 않습니다 |
 | `utm` | Home Assistant VM 을 화면 없이(창 없이) 돌리고 시리얼 콘솔(pty)을 두며, Zigbee 동글 같은 USB 장치(`homeassistant_vm_usb_devices`)를 VM 에 붙입니다. 창을 다 닫아도 UTM 이 끝나지 않게 합니다. 설정을 바꿀 게 있으면 HA 를 SSH 로 정상 종료(`ha host shutdown`) → 변경 → 다시 시작합니다(이미 맞으면 건드리지 않음). 재부팅 뒤 USB 를 다시 붙이는 것은 `autostart` 가 5분마다 합니다. 블루투스는 Mac 내장 칩(PCIe)이라 VM 에 넘길 수 없습니다 — ESPHome Bluetooth Proxy 나 USB 블루투스 동글을 씁니다 |
@@ -225,6 +226,21 @@ bar_token: "{{ lookup('secret', 'bar_token', required=true) }}"       # 없으�
 
 저쪽에는 공인 IP, 신호 시각, check 이름이 보입니다. 본문은 보내지 않습니다. 끄려면 `heartbeat_enabled: false`
 로 한 번 돌리고, healthchecks.io 의 check 도 멈춥니다(그러지 않으면 끊겼다고 알립니다).
+
+Vaultwarden 자동 업데이트
+
+나온 지 2일이 지난 새 이미지만 올립니다. 먼저 데이터의 복사본으로 띄워 보고, 통과하면 백업을 뜬 뒤
+바꿉니다(몇 초 끊깁니다). 응답하지 않거나 데이터가 이상하면 이전 이미지와 DB 로 되돌립니다. 올렸거나
+실패했을 때만 휴대폰으로 알립니다.
+
+```sh
+launchctl kickstart gui/$(id -u)/local.vaultwarden-update          # 지금 확인
+tail ~/Library/Logs/vaultwarden-update/vaultwarden-update.log      # 결과
+docker images vaultwarden/server                                   # 지금 이미지
+```
+
+되돌리기까지 실패했다는 알림이 오면 `~/Library/Application Support/vaultwarden-update/state/rollback` 에
+올리기 직전의 DB 가 있습니다. 스크립트를 고친 뒤에는 `tests/vaultwarden_update.sh` 로 가짜 금고에서 시험합니다.
 
 Vaultwarden 백업 암호화 키
 
@@ -293,7 +309,7 @@ screen /dev/ttysNNN    # 나가기: Ctrl-A 후 K
 화면이 다시 필요하면 UTM 에서 Display 를 더하고 `group_vars/home_lab/main.yml` 의 `headless` 를
 `false` 로 바꿉니다(그대로 두면 다음 실행이 다시 지웁니다).
 
-로그: `~/Library/Logs/vaultwarden-backup/`, `~/Library/Logs/homeassistant-backup/`, `~/Library/Logs/homebrew-upgrade/`, `~/Library/Logs/autostart/`, `~/Library/Logs/heartbeat/`
+로그: `~/Library/Logs/vaultwarden-backup/`, `~/Library/Logs/vaultwarden-update/`, `~/Library/Logs/homeassistant-backup/`, `~/Library/Logs/homebrew-upgrade/`, `~/Library/Logs/autostart/`, `~/Library/Logs/heartbeat/`
 
 ## 재부팅 뒤 자동 시작 (autostart)
 

@@ -1,0 +1,50 @@
+---
+- name: Ensure the Vaultwarden update script and log directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0700"
+  loop:
+    - "{{ vaultwarden_update_script_directory }}"
+    - "{{ vaultwarden_update_log_directory }}"
+  become: false
+  tags: macos, vaultwarden_update
+
+# launchd 는 실행할 때마다 스크립트를 새로 읽으므로, 스크립트만 바뀐 때는 다시 올리지 않는다.
+- name: Install the Vaultwarden update script
+  ansible.builtin.copy:
+    src: vaultwarden-update.sh
+    dest: "{{ vaultwarden_update_script_directory }}/vaultwarden-update.sh"
+    mode: "0755"
+    validate: /bin/bash -n %s
+  become: false
+  tags: macos, vaultwarden_update
+
+# RunAtLoad 는 두지 않는다. 로그인할 때는 다른 서비스도 함께 뜨느라 바쁘다. 에이전트를 새로 올린
+# 때는 launch_agent 가 한 번 돌린다.
+- name: Run the Vaultwarden update from launchd
+  ansible.builtin.include_role:
+    name: launch_agent
+  vars:
+    launch_agent_owner: vaultwarden_update
+    launch_agent_label: "{{ vaultwarden_update_label }}"
+    launch_agent_plist:
+      ProgramArguments:
+        - /bin/bash
+        - "{{ vaultwarden_update_script_directory }}/vaultwarden-update.sh"
+      EnvironmentVariables:
+        VW_UPDATE_DATA: "{{ vaultwarden_data_directory }}"
+        VW_UPDATE_STATE: "{{ vaultwarden_update_script_directory }}/state"
+        VW_UPDATE_PORT: "{{ vaultwarden_host_port }}"
+        VW_UPDATE_MIN_AGE_DAYS: "{{ vaultwarden_update_min_age_days | int }}"
+        VW_UPDATE_BACKUP_LABEL: "{{ vaultwarden_backup_label | default('local.vaultwarden-backup') }}"
+        VW_UPDATE_BACKUP_DIR: "{{ vaultwarden_backup_destination | trim }}"
+        DOCKER_HOST: "{{ docker_host_env | trim }}"
+        NOTIFY_COMMAND: "{{ notify_command | default('') }}"
+      StartCalendarInterval:
+        Hour: "{{ vaultwarden_update_hour | int }}"
+        Minute: "{{ vaultwarden_update_minute | int }}"
+      ProcessType: Background
+      StandardOutPath: "{{ vaultwarden_update_log_directory }}/vaultwarden-update.log"
+      StandardErrorPath: "{{ vaultwarden_update_log_directory }}/vaultwarden-update.log"
+  tags: macos, vaultwarden_update

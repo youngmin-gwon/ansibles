@@ -90,6 +90,8 @@
     - { role: vaultwarden, tags: vaultwarden }
     # vaultwarden 컨테이너가 있어야 스냅샷을 뜬다.
     - { role: vaultwarden_backup, tags: vaultwarden_backup }
+    # 새 이미지를 매일 확인해 올린다. 올리기 전에 위의 백업을 한 번 더 돌린다.
+    - { role: vaultwarden_update, tags: vaultwarden_update }
     - { role: autostart, tags: autostart }
     # HA 백업을 VM 밖(iCloud Drive)으로. VM 을 띄우는 autostart 다음. HA 에 들어가는 SSH 키를
     # 만들므로, 그 키로 HA 를 끄는 utm 보다 먼저.

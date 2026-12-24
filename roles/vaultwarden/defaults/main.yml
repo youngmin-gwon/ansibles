@@ -1,5 +1,8 @@
 ---
-vaultwarden_image: "vaultwarden/server:1.38.0"
+# 버전을 적지 않는다. 새 이미지를 받아 확인하고 올리는 것은 roles/vaultwarden_update 가 하고, 이
+# 태그는 그 확인을 통과한 이미지를 가리킨다. 여기서는 이미 받아 둔 것을 쓰므로(없을 때만 받는다)
+# 플레이북이 금고를 올리는 일은 없다.
+vaultwarden_image: "vaultwarden/server:latest"
 vaultwarden_domain: ""
 # 컨테이너의 8080 을 이 Mac 의 어느 포트로 열지. 앞단(tailscale serve 등)도 같은 값을
 # 써야 하므로 홈랩 플레이북이 한 곳에서 정해 넘긴다.
