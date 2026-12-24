@@ -8,8 +8,20 @@
   become: false
   tags: claude_code
 
+- name: Say that a real run would install Claude Code
+  ansible.builtin.debug:
+    msg: Claude Code 가 없습니다. 실제 실행은 공식 설치 스크립트로 설치합니다.
+  when:
+    - ansible_check_mode
+    - not claude_code_binary.stat.exists
+  changed_when: true
+  tags: claude_code
+
+# --check 에서는 임시 폴더도 만들어지지 않아 해 볼 수 있는 것이 없다.
 - name: Install Claude Code with the official installer
-  when: not claude_code_binary.stat.exists
+  when:
+    - not claude_code_binary.stat.exists
+    - not ansible_check_mode
   become: false
   tags: claude_code
   block:
@@ -25,7 +37,6 @@
         url: "{{ claude_code_installer_url }}"
         dest: "{{ claude_code_temporary.path }}/install.sh"
         mode: "0600"
-      when: not ansible_check_mode
 
     - name: Run the installer
       ansible.builtin.command:

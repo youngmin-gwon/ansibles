@@ -53,6 +53,25 @@
   when: github_auth_recheck is not skipped
   tags: unix
 
+# 첫 실행 전의 --check 에서는 gh 가 아직 깔리지 않았거나 로그인 전이다. 여기서 멈추면 뒤의 역할
+# (개발 도구 전부)을 하나도 미리 볼 수 없으므로, 무엇을 할지 알리고 이 역할만 끝낸다.
+- name: Stop the check run where the GitHub login would be needed
+  when:
+    - ansible_check_mode
+    - github_auth_status.rc != 0
+  tags: unix
+  block:
+    - name: Say what a real run would do with the GitHub account
+      ansible.builtin.debug:
+        msg: >-
+          gh 가 아직 {{ github_host }} 에 로그인돼 있지 않습니다. 실제 실행은 여기서 로그인을 기다린 뒤
+          이 기기의 SSH 키를 만들어 GitHub 에 올립니다.
+      tags: unix
+
+    - name: End the github role for this check run without a login
+      ansible.builtin.meta: end_role
+      tags: unix
+
 - name: Require an authenticated GitHub CLI
   ansible.builtin.assert:
     that:

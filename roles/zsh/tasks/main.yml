@@ -30,6 +30,7 @@
     path: "{{ home_path }}/.config/zsh.before-snippets"
     state: directory
     mode: "0755"
+  register: zsh_old_copy
   when: zsh_old_files.results | selectattr('stat.exists') | list | length > 0
   become: false
   tags: unix
@@ -50,8 +51,8 @@
     - item.stat.isreg
     - (item.item | basename) != '.zshrc'
       or lookup('ansible.builtin.file', item.item, errors='ignore') is not search('roles/zsh')
-  # --check 에서는 위의 폴더가 만들어지지 않아 실패한다. 실제 실행에서는 생긴다.
-  ignore_errors: "{{ ansible_check_mode }}"
+    # --check 에서는 위의 폴더가 만들어지지 않아 복사를 해 볼 수 없다.
+    - not (ansible_check_mode and zsh_old_copy is changed)
   become: false
   tags: unix
 
