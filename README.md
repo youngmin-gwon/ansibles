@@ -62,7 +62,7 @@ curl -fsSL https://raw.githubusercontent.com/youngmin-gwon/ansibles/main/bootstr
 
 ## 다시 실행하기
 
-저장소 안에서 `./bootstrap` 을 다시 부르면 됩니다. 인자를 주면
+저장소 안에서 `./bootstrap` 을 다시 부르면 됩니다. 그 저장소의 코드가 그대로 돕니다. 인자를 주면
 `ansible-playbook` 에 그대로 넘기고, 주지 않으면 `-K` 만 넘깁니다.
 
 ```shell

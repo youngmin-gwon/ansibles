@@ -11,7 +11,8 @@
 #      ~/.cache/ansibles/seed 에 받아 이번 실행에만 쓴다(씨앗). sudo·Homebrew 가 필요 없다.
 #      계속 쓸 uv 는 플레이북의 package_manager 역할이 Homebrew 로 깔고, 마지막 플레이가
 #      씨앗을 지운다. 그래서 uv 는 늘 Homebrew 가 관리하는 하나만 남는다.
-#   2. 저장소 받기 — https tarball. git 이 없어도 된다. 이미 있으면 건드리지 않는다.
+#   2. 저장소 받기 — https tarball. git 이 없어도 된다. 이미 있으면 건드리지 않는다. 저장소 안의
+#      ./bootstrap 을 부르면 그 저장소를 그대로 쓴다.
 #   3. uv run ansible-playbook site.yml — Python 과 Ansible 은 uv 가 lock 대로 맞춘다.
 #
 # 인자를 주면 ansible-playbook 에 그대로 넘긴다. 주지 않으면 -K(sudo 암호 묻기)만 넘긴다.
@@ -19,14 +20,22 @@
 #   bootstrap -K --tags github --check    # 일부만, 바뀔 것만 보기
 #
 # 환경 변수
-#   ANSIBLES_DIR      저장소를 둘 곳. 기본 ~/ansibles
+#   ANSIBLES_DIR      저장소를 둘 곳. 기본은 이 파일이 든 저장소, 파이프로 받아 돌리면 ~/ansibles
 #   ANSIBLES_PROFILE  hosts/hosts.yml 에 없는 기기를 어느 그룹으로 돌릴지(dev | home_lab)
 
 set -euo pipefail
 
 readonly REPOSITORY="youngmin-gwon/ansibles"
 readonly BRANCH="main"
-readonly ANSIBLES_DIR="${ANSIBLES_DIR:-$HOME/ansibles}"
+
+# 저장소 안의 ./bootstrap 이면 그 저장소를 쓴다. 다른 곳에 받아 git pull 한 코드 대신 ~/ansibles 의
+# 옛 코드가 도는 일을 막는다. curl | bash 로 돌면 BASH_SOURCE 가 비어 있다.
+own_directory=""
+if [[ -f "${BASH_SOURCE[0]:-}" ]]; then
+  own_directory="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  [[ -f "$own_directory/site.yml" ]] || own_directory=""
+fi
+readonly ANSIBLES_DIR="${ANSIBLES_DIR:-${own_directory:-$HOME/ansibles}}"
 readonly LOCAL_INVENTORY="$HOME/.config/ansibles/inventory.yml"
 
 if [[ "$(uname -s)" != "Darwin" ]]; then
