@@ -76,10 +76,16 @@ export PYTHONWARNINGS="${PYTHONWARNINGS:+$PYTHONWARNINGS,}ignore:DSA is deprecat
 machine="$(scutil --get LocalHostName)"
 inventory_arguments=(--inventory hosts/hosts.yml)
 
-if ! "$uv" run --quiet ansible-inventory --inventory hosts/hosts.yml --host "$machine" >/dev/null 2>&1; then
+# 목록을 읽지 못한 것(uv·Python·Ansible 의 문제)과 목록에 없는 것을 가른다. 오류는 숨기지 않는다.
+if ! inventory_graph="$("$uv" run --quiet ansible-inventory --inventory hosts/hosts.yml --graph)"; then
+  printf 'Could not run Ansible in %s. The error is above.\n' "$ANSIBLES_DIR" >&2
+  exit 1
+fi
+
+if [[ "$inventory_graph"$'\n' != *"--$machine"$'\n'* ]]; then
   profile="${ANSIBLES_PROFILE:-}"
   if [[ "$profile" != "dev" && "$profile" != "home_lab" ]]; then
-    printf '%s is not listed in hosts/hosts.yml.\n' "$machine" >&2
+    printf '%s is not listed in %s/hosts/hosts.yml.\n' "$machine" "$ANSIBLES_DIR" >&2
     printf 'Add it there, or run again with ANSIBLES_PROFILE=dev (or home_lab).\n' >&2
     exit 2
   fi
