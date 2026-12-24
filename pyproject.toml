@@ -9,7 +9,7 @@ name = "ansibles"
 version = "0"
 requires-python = ">=3.14,<3.15"
 dependencies = [
-  "ansible-core==2.21.4",
+  "ansible-core==2.22.1",
   # community.crypto.openssh_keypair 가 암호 걸린 키를 만들 때 쓴다.
   # 50.0.0 미만에는 보안 결함이 있다(Dependabot: OpenSSL 동봉본, PKCS#7 Bleichenbacher 등).
   # 예전에는 DSA 경고를 피하려고 48 미만으로 묶었는데, 그 때문에 수정판을 받지 못했다.
