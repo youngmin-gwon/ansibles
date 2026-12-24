@@ -59,6 +59,10 @@ if [[ ! -f "$ANSIBLES_DIR/site.yml" ]]; then
 fi
 cd "$ANSIBLES_DIR"
 
+# ansible-core 가 import 때 cryptography 의 DSA 를 불러 매 명령마다 경고가 찍힌다. 동작과
+# 무관하므로 그 경고만 숨긴다. 아래의 모든 ansible 명령보다 앞에 둔다(pyproject.toml 의 cryptography 설명).
+export PYTHONWARNINGS="${PYTHONWARNINGS:+$PYTHONWARNINGS,}ignore:DSA is deprecated"
+
 # 3. 이 기기가 누구인지
 machine="$(scutil --get LocalHostName)"
 inventory_arguments=(--inventory hosts/hosts.yml)
@@ -82,10 +86,6 @@ fi
 if [[ $# -eq 0 ]]; then
   set -- --ask-become-pass
 fi
-
-# ansible-core 가 import 때 cryptography 의 DSA 를 불러 매 명령마다 경고가 찍힌다. 동작과
-# 무관하므로 그 경고만 숨긴다(pyproject.toml 의 cryptography 설명).
-export PYTHONWARNINGS="${PYTHONWARNINGS:+$PYTHONWARNINGS,}ignore:DSA is deprecated"
 
 # curl | bash 로 돌면 표준 입력이 이 스크립트 자체다. 그대로 두면 sudo 암호와 pause
 # 프롬프트가 입력을 받지 못하므로 터미널에 붙여 준다.
