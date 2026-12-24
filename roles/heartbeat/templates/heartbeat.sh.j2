@@ -16,10 +16,10 @@ log() {
   printf '%s [heartbeat] %s\n' "$(/bin/date '+%Y-%m-%d %H:%M:%S')" "$*"
 }
 
-key=$(/bin/cat "$key_file") && [ -n "$key" ] || {
+if ! key=$(/bin/cat "$key_file") || [ -z "$key" ]; then
   log "cannot read $key_file"
   exit 1
-}
+fi
 
 status=0
 
