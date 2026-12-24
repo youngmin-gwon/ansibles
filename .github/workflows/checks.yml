@@ -5,6 +5,10 @@ on:
   push:
     branches: ["main", "stable", "release/v*"]
 
+env:
+  # ansible-core 가 import 때 DSA 를 불러 명령마다 찍히는 경고. 동작과 무관하다(pyproject.toml 의 설명).
+  PYTHONWARNINGS: "ignore:DSA is deprecated"
+
 jobs:
   build:
     name: Ansible Lint
@@ -21,6 +25,10 @@ jobs:
 
       - name: Run ansible-lint
         run: uv run ansible-lint
+        env:
+          # ansible-lint 가 ansible-core 의 플러그인을 훑다가 이 저장소가 쓰지 않는 것(oneline, tree)의
+          # 경고를 낸다. 이 저장소가 쓰는 것의 폐기 예고는 아래 문법 검사에서 그대로 보인다.
+          ANSIBLE_DEPRECATION_WARNINGS: "false"
 
   # 플레이북이 읽히는지(문법·역할·include 경로) 본다. 실제 실행은 macOS 에서만 한다.
   syntax:
