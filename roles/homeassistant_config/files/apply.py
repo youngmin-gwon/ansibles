@@ -131,4 +131,5 @@ def main():
     json.dump({"changes": sorted(changes), "broken": sorted(broken.values())}, sys.stdout)
 
 
-main()
+if __name__ == "__main__":
+    main()

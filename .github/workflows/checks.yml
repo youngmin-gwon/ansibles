@@ -42,3 +42,25 @@ jobs:
 
       - name: Run shellcheck
         run: shellcheck bootstrap roles/*/files/*.sh
+
+      # notify·heartbeat 는 템플릿이라 값을 채운 뒤에야 검사할 수 있다.
+      - name: Install uv
+        run: pipx install uv
+
+      - name: Render the script templates
+        run: |
+          mkdir "$RUNNER_TEMP/scripts"
+          uv run ansible-playbook tests/render_scripts.yml -e render_directory="$RUNNER_TEMP/scripts"
+
+      - name: Run shellcheck on the rendered scripts
+        run: shellcheck "$RUNNER_TEMP"/scripts/*.sh
+
+  # Home Assistant 에 설정을 올리고 틀리면 되돌리는 스크립트. 가짜 HA 로 시험한다.
+  python:
+    name: Python tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6.0.1
+
+      - name: Run the tests
+        run: python3 -m unittest discover tests

@@ -1,0 +1,33 @@
+---
+# 템플릿으로 된 셸 스크립트를 실제 값으로 그려 shellcheck 에 넘긴다. 이 기계의 설정은 바꾸지 않는다.
+#
+#   uv run ansible-playbook tests/render_scripts.yml -e render_directory=<빈 폴더>
+#   shellcheck <빈 폴더>/*.sh
+- name: Render the shell script templates
+  hosts: localhost
+  connection: local
+  gather_facts: true
+  vars_files:
+    - ../group_vars/all/main.yml
+    - ../group_vars/all/paths.yml
+    - ../group_vars/home_lab/main.yml
+    - ../roles/heartbeat/defaults/main.yml
+    - ../roles/notify/defaults/main.yml
+    # 역할의 기본값이 위에서 덮은 값을 홈랩 값으로 되돌린다.
+    - ../group_vars/home_lab/main.yml
+  tasks:
+    - name: Find the script templates
+      ansible.builtin.find:
+        paths: "{{ playbook_dir }}/../roles"
+        patterns: "*.sh.j2"
+        recurse: true
+      register: script_templates
+      # 하나도 못 찾으면 검사한 것 없이 통과해 버린다.
+      failed_when: script_templates.matched == 0
+
+    - name: Render each script
+      ansible.builtin.template:
+        src: "{{ item }}"
+        dest: "{{ render_directory }}/{{ item | basename | splitext | first }}"
+        mode: "0600"
+      loop: "{{ script_templates.files | map(attribute='path') | sort }}"
