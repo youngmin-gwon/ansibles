@@ -52,7 +52,7 @@ work=''
 snapshot=''
 lock=''
 # trap 으로만 불린다.
-# shellcheck disable=SC2317
+# shellcheck disable=SC2317,SC2329
 cleanup() {
   [ -n "$snapshot" ] && /bin/rm -f "$snapshot"
   [ -n "$work" ] && /bin/rm -rf "$work"

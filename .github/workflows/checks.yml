@@ -8,20 +8,26 @@ on:
 jobs:
   build:
     name: Ansible Lint
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v6.0.1
+      - uses: actions/checkout@v7.0.1
 
-      # Run ansible-lint
+      # 액션 대신 uv.lock 의 것을 쓴다. 그래야 손으로 돌리는 uv run ansible-lint 와 버전이 같다.
+      - name: Install uv
+        run: pipx install uv
+
+      - name: Install the pinned collections
+        run: uv run ansible-galaxy collection install -r requirements.yml
+
       - name: Run ansible-lint
-        uses: ansible/ansible-lint@v26.6.0
+        run: uv run ansible-lint
 
   # 플레이북이 읽히는지(문법·역할·include 경로) 본다. 실제 실행은 macOS 에서만 한다.
   syntax:
     name: Playbook syntax
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v6.0.1
+      - uses: actions/checkout@v7.0.1
 
       # bootstrap 과 같은 방법으로: uv 가 pyproject·uv.lock 대로 Python 과 Ansible 을 맞춘다.
       - name: Install uv
@@ -36,9 +42,9 @@ jobs:
   # launchd 가 부르는 스크립트와 bootstrap. 실패해도 조용히 로그에만 남는 곳이라 미리 거른다.
   shellcheck:
     name: Shell scripts
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v6.0.1
+      - uses: actions/checkout@v7.0.1
 
       - name: Run shellcheck
         run: shellcheck bootstrap roles/*/files/*.sh tests/*.sh
@@ -58,9 +64,9 @@ jobs:
   # Home Assistant 에 설정을 올리고 틀리면 되돌리는 스크립트. 가짜 HA 로 시험한다.
   python:
     name: Python tests
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v6.0.1
+      - uses: actions/checkout@v7.0.1
 
       - name: Run the tests
         run: python3 -m unittest discover tests

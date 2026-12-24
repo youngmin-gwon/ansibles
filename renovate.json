@@ -7,5 +7,19 @@
     "버전을 못 박아 둔 것들의 새 버전을 PR 로 알린다. 저장소의 GitHub 앱(Renovate)이 읽는다.",
     "requirements.yml(Ansible collection), pyproject.toml·uv.lock(ansible-core 등), GitHub Actions 는 Renovate 가 스스로 찾는다.",
     "Vaultwarden 이미지는 서버가 스스로 올린다(roles/vaultwarden_update)."
+  ],
+  "lockFileMaintenance": {
+    "description": "pyproject.toml 에 버전을 적지 않은 것(ansible-lint, bcrypt 등)도 uv.lock 에서 올린다.",
+    "enabled": true,
+    "schedule": ["before 9am on monday"]
+  },
+  "packageRules": [
+    {
+      "description": "Python 의 다음 버전은 ansible-lint 까지 지원한 뒤에 올린다. 대시보드에만 보이고 PR 은 누를 때 만든다.",
+      "matchPackageNames": ["python"],
+      "matchUpdateTypes": ["major", "minor"],
+      "groupName": "python",
+      "dependencyDashboardApproval": true
+    }
   ]
 }
