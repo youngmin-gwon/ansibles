@@ -1,5 +1,5 @@
 ---
-vaultwarden_image: "vaultwarden/server:1.37.1"
+vaultwarden_image: "vaultwarden/server:1.38.0"
 vaultwarden_domain: ""
 # 컨테이너의 8080 을 이 Mac 의 어느 포트로 열지. 앞단(tailscale serve 등)도 같은 값을
 # 써야 하므로 홈랩 플레이북이 한 곳에서 정해 넘긴다.
