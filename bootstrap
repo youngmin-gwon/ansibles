@@ -43,6 +43,12 @@ if [[ "$(uname -s)" != "Darwin" ]]; then
   exit 1
 fi
 
+# sudo 로 돌리면 .venv 등이 root 소유로 남아, 다음에 그냥 실행할 때 지우지 못하고 멈춘다.
+if [[ "$(id -u)" -eq 0 ]]; then
+  printf 'Run this without sudo. It asks for the password itself when it needs it.\n' >&2
+  exit 1
+fi
+
 # 1. uv
 # 씨앗 위치는 roles/bootstrap_seed 의 bootstrap_seed_directory 와 같아야 한다.
 readonly UV_SEED_DIRECTORY="$HOME/.cache/ansibles/seed"
