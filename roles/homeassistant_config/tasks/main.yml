@@ -17,6 +17,54 @@
   become: false
   tags: always
 
+# 올리는 것은 여기 있는 파일이다. GitHub 와 다르면 고친 것이 이 Mac 에만 있거나, 다른 곳에서
+# 고친 것을 옛 내용으로 덮게 된다. 막지는 않고 알리기만 한다.
+- name: Fetch the Home Assistant configuration repository
+  ansible.builtin.command:
+    argv: [git, -C, "{{ homeassistant_config_path }}", fetch, --quiet, origin]
+  register: homeassistant_config_fetch
+  when: homeassistant_config_checkout.stat.exists
+  changed_when: false
+  # 인터넷이 없어도 올릴 수는 있어야 한다. 비교하지 못한 것은 아래에서 알린다.
+  failed_when: false
+  check_mode: false
+  become: false
+  tags: always
+
+- name: Compare the Home Assistant configuration repository with GitHub
+  ansible.builtin.command:
+    argv: [git, -C, "{{ homeassistant_config_path }}", status, --porcelain=v2, --branch]
+  register: homeassistant_config_git
+  when: homeassistant_config_checkout.stat.exists
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: false
+  tags: always
+
+- name: Warn when the Home Assistant configuration differs from GitHub
+  ansible.builtin.debug:
+    msg: "{{ homeassistant_config_path }}: {{ homeassistant_config_drift | join(' ') }}"
+  vars:
+    homeassistant_config_status: "{{ homeassistant_config_git.stdout_lines | default([]) }}"
+    # "# branch.ab +<GitHub 에 없는 커밋> -<여기에 없는 커밋>". 추적하는 브랜치가 없으면 줄이 없다.
+    homeassistant_config_ahead_behind: >-
+      {{ (homeassistant_config_status | select('match', '^# branch[.]ab ') | first | default('')).split()[2:] }}
+    homeassistant_config_drift: >-
+      {{ (['GitHub 와 비교하지 못했습니다.']
+          if homeassistant_config_fetch.rc | default(1) != 0
+          or homeassistant_config_ahead_behind | length != 2 else [])
+         + (['커밋하지 않은 변경이 있습니다.']
+            if homeassistant_config_status | reject('match', '^#') | list | length > 0 else [])
+         + (['push 하지 않은 커밋이 있습니다.']
+            if homeassistant_config_ahead_behind[0] | default('+0') != '+0' else [])
+         + (['GitHub 에 더 새로운 커밋이 있습니다. 먼저 git pull 하세요.']
+            if homeassistant_config_ahead_behind[1] | default('-0') != '-0' else []) }}
+  when:
+    - homeassistant_config_checkout.stat.exists
+    - homeassistant_config_drift | length > 0
+  tags: always
+
 - name: Find the packages
   ansible.builtin.find:
     paths: "{{ homeassistant_config_path }}/packages"
