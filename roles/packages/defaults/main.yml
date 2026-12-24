@@ -49,3 +49,10 @@ packages_casks:
 # App Store 앱 ID(mas).
 packages_app_store:
   - 937984704 # Amphetamine
+
+packages_homebrew_bin: /opt/homebrew/bin
+
+# 지금의 agy 가 antigravity-cli 가 건 것이 아닌지(tasks/agy.yml).
+packages_agy_is_foreign: >-
+  {{ packages_agy.stat.exists
+     and '/Caskroom/antigravity-cli/' not in packages_agy.stat.lnk_target | default('') }}

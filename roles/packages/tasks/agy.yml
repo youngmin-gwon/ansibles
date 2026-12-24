@@ -1,0 +1,58 @@
+---
+# antigravity-cli 는 agy 명령을 건다. 그 자리에 다른 agy 가 있으면 Homebrew 는 --force 를 줘도
+# 덮어쓰지 않고 멈춘다("already a Command Wrapper"). antigravity 1.x 가 agy 를 직접 만들었고 2.0 부터
+# antigravity-cli 가 맡으므로, 1.x 를 쓰던 기기는 처음에 반드시 걸린다.
+- name: Look at the agy command
+  ansible.builtin.stat:
+    path: "{{ packages_homebrew_bin }}/agy"
+  register: packages_agy
+  become: false
+  tags: macos
+
+- name: Read the installed version of Antigravity
+  ansible.builtin.command:
+    argv: ["{{ packages_homebrew_bin }}/brew", list, --cask, --versions, antigravity]
+  register: packages_antigravity
+  when: packages_agy_is_foreign | bool
+  changed_when: false
+  # 깔려 있지 않으면 0 이 아닌 코드로 끝난다.
+  failed_when: false
+  check_mode: false
+  become: false
+  tags: macos
+
+# 옆으로 옮기기보다 먼저 한다. 1.x 를 남겨 두면 나중에 올릴 때 Homebrew 가 옛 정의대로 agy 를 지워
+# antigravity-cli 의 것이 사라진다. 스스로 갱신하는 앱이라 greedy 가 있어야 올라간다.
+- name: Upgrade the Antigravity 1.x that owned agy
+  community.general.homebrew_cask:
+    name: antigravity
+    state: upgraded
+    greedy: true
+    path: "{{ packages_homebrew_bin }}"
+  register: packages_antigravity_upgrade
+  when:
+    - packages_agy_is_foreign | bool
+    - packages_antigravity.stdout | default('') is match('antigravity 1\.')
+  become: false
+  tags: macos
+
+- name: Look at the agy command again
+  ansible.builtin.stat:
+    path: "{{ packages_homebrew_bin }}/agy"
+  register: packages_agy
+  become: false
+  tags: macos
+
+# 누가 깔았는지 모르는 파일이라 지우지 않는다.
+- name: Move an agy from elsewhere out of the way
+  ansible.builtin.command:
+    argv: [mv, -n, "{{ packages_homebrew_bin }}/agy", "{{ packages_agy_backup }}"]
+  vars:
+    packages_agy_backup: "{{ home_path }}/agy.before-homebrew-{{ ansible_facts['date_time']['iso8601_basic_short'] }}"
+  when:
+    - packages_agy_is_foreign | bool
+    # --check 에서는 위에서 실제로 올리지 않아 옛 agy 가 그대로 보인다.
+    - not (ansible_check_mode and packages_antigravity_upgrade is changed)
+  changed_when: true
+  become: false
+  tags: macos

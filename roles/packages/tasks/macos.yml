@@ -53,6 +53,11 @@
   become: false
   tags: macos
 
+- name: Make room for the agy command of antigravity-cli
+  ansible.builtin.include_tasks: agy.yml
+  when: "'antigravity-cli' in packages_casks"
+  tags: macos
+
 - name: Install Homebrew cask packages
   community.general.homebrew_cask:
     state: present
