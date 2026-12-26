@@ -36,9 +36,7 @@ utm_vms:
     # 쓰는 키)으로 들어가 Supervisor 에 종료를 시킨다 — 앱과 Core 를 정리한 뒤 OS 가 꺼진다.
     # SSH 앱의 권한(manager)으로 /host/shutdown 을 부를 수 있다. 토큰은 HA 안에서만 읽는다.
     shutdown_check: "{{ homeassistant_vm_ssh + ['true'] }}"
-    shutdown_command: >-
-      {{ homeassistant_vm_ssh
-         + ['SUPERVISOR_TOKEN=$(cat /run/s6/container_environment/SUPERVISOR_TOKEN) ha host shutdown'] }}
+    shutdown_command: "{{ homeassistant_vm_shutdown_command }}"
     # 끄고 켜는 동안 아래 autostart 항목(5분 감시)이 VM 을 도로 켜지 않게 멈춰 둔다.
     autostart_name: utm-homeassistant
 
@@ -55,6 +53,10 @@ homeassistant_vm_ssh:
   - -o
   - ConnectTimeout=10
   - "hassio@{{ homeassistant_host }}"
+
+homeassistant_vm_shutdown_command: >-
+  {{ homeassistant_vm_ssh
+     + ['SUPERVISOR_TOKEN=$(cat /run/s6/container_environment/SUPERVISOR_TOKEN) ha host shutdown'] }}
 
 # HA VM 에 넘길 USB 장치("VID:PID", `utmctl usb list`). VM 이 켜질 때마다 autostart 가
 # 붙이고, utm 역할도 실행 때 붙인다.
@@ -102,6 +104,9 @@ autostart_items:
     cask: utm
     vm: "{{ homeassistant_vm_name }}"
     usb: "{{ homeassistant_vm_usb_devices }}"
+    # Mac 을 재부팅하면 UTM 이 VM 을 이어서 켜는데, 그러면 Zigbee 동글이 죽는다. 새로 켠다.
+    uptime_command: "{{ homeassistant_vm_ssh + ['cat /proc/uptime'] }}"
+    shutdown_command: "{{ homeassistant_vm_shutdown_command }}"
     # VM 이 죽었거나 동글을 뺐다 꽂았을 때 5분 안에 되살린다.
     interval: 300
 

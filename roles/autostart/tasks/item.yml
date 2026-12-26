@@ -56,6 +56,10 @@
          | combine({'AUTOSTART_USB': autostart_item.usb | join(' ')}
                    if autostart_item.kind == 'utm_vm' and autostart_item.usb | default([]) | length > 0
                    else {})
+         | combine({'AUTOSTART_GUEST_UPTIME': autostart_item.uptime_command | map('quote') | join(' '),
+                    'AUTOSTART_GUEST_SHUTDOWN': autostart_item.shutdown_command | map('quote') | join(' ')}
+                   if autostart_item.kind == 'utm_vm' and autostart_item.uptime_command is defined
+                   else {})
          | combine({'PATH': autostart_command_path} if autostart_item.kind == 'command' else {})
          | combine({'AUTOSTART_CHECK': autostart_item.check | join(' ')}
                    if autostart_item.kind == 'command' and autostart_item.check is defined

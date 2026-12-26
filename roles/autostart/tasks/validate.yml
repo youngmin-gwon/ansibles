@@ -7,11 +7,13 @@
       - autostart_item.kind != 'app' or (autostart_item.app | default('') | length > 0)
       - autostart_item.kind != 'utm_vm' or (autostart_item.vm | default('') | length > 0)
       - autostart_item.kind != 'command' or (autostart_item.command | default([]) | length > 0)
+      - (autostart_item.uptime_command is defined) == (autostart_item.shutdown_command is defined)
       - autostart_item.interval is not defined or (autostart_item.interval | int) >= 60
     fail_msg: >-
       autostart item {{ autostart_item.name }} is invalid: name must be lowercase
       letters, digits, - or _; kind app needs `app`; kind utm_vm needs `vm`;
-      kind command needs a non-empty `command` list; interval must be at least
+      kind command needs a non-empty `command` list; `uptime_command` and
+      `shutdown_command` go together; interval must be at least
       60 seconds.
     quiet: true
   loop: "{{ autostart_items }}"

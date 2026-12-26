@@ -4,7 +4,8 @@
 # 로그인 때(그리고 interval 이 있으면 주기적으로) launchd 가 부른다.
 #
 #   autostart.sh app <앱 이름> [프로세스 이름]
-#   autostart.sh utm_vm <VM 이름 또는 UUID>   (AUTOSTART_USB: 붙일 USB 장치 VID:PID, 공백으로 구분)
+#   autostart.sh utm_vm <VM 이름 또는 UUID>   (AUTOSTART_USB: 붙일 USB 장치 VID:PID, 공백으로 구분.
+#                  AUTOSTART_GUEST_UPTIME·AUTOSTART_GUEST_SHUTDOWN: 아래 needs_cold_start)
 #   autostart.sh command <명령> [인자...]
 #
 # 이미 켜져 있으면 아무것도 하지 않고 조용히 끝난다. 그래서 몇 번을 불러도 안전하다.
@@ -20,6 +21,9 @@ retry_delay=${AUTOSTART_RETRY_DELAY:-15}
 network_timeout=${AUTOSTART_NETWORK_TIMEOUT:-120}
 command_timeout=${AUTOSTART_COMMAND_TIMEOUT:-30}
 utmctl=${AUTOSTART_UTMCTL:-/Applications/UTM.app/Contents/MacOS/utmctl}
+
+ps=${AUTOSTART_PS:-/bin/ps}
+stop_timeout=${AUTOSTART_STOP_TIMEOUT:-180}
 
 pause_file=${AUTOSTART_PAUSE_DIR:+$AUTOSTART_PAUSE_DIR/$name}
 # 지난 실행의 결과를 적어 두는 곳(로그를 바뀐 때만 남기려고).
@@ -127,13 +131,86 @@ connect_usb_devices() {
   done
 }
 
+# VM 을 돌리는 QEMU 프로세스의 "PID 나이(초)". 없으면 아무것도 찍지 않는다.
+qemu_process() {
+  "$ps" -axww -o pid=,etime=,command= | /usr/bin/awk -v vm="$1" '
+    index($0, "QEMULauncher.app/") && (index($0 " ", " -name " vm " ") || index($0 " ", " -uuid " vm " ")) {
+      # etime 은 [[일-]시:]분:초
+      n = split($2, part, /[-:]/)
+      split("1 60 3600 86400", unit, " ")
+      for (i = 0; i < n; i++) seconds += part[n - i] * unit[i + 1]
+      print $1, seconds
+      exit
+    }'
+}
+
+# VM 이 새로 부팅하지 않고 저장된 상태에서 이어서 켜졌는지. 그랬으면 0.
+#
+# UTM 은 Mac 이 꺼질 때 VM 을 끄지 않고 상태를 저장하고, 다음에 켤 때 이어서 돌린다. 이어서
+# 켜진 게스트는 USB 장치가 그대로 꽂혀 있는 줄 알지만 실제로는 통신이 끊겨 있다. Zigbee
+# 동글이 그렇게 죽었고(2026-12-26), 떼었다 붙여도 살아나지 않았다. 새로 부팅해야 한다.
+#
+# 게스트가 켜져 있던 시간이 QEMU 프로세스의 나이보다 길면 이어서 켜진 것이다. "했다" 는
+# 표시가 아니라 지금 상태로 판단하므로, 새로 부팅한 뒤에는 몇 번을 물어도 아니라고 답한다.
+# 확인이 끝난 프로세스는 적어 두고 5분마다 게스트에 다시 묻지 않는다.
+needs_cold_start() {
+  local vm=$1 tries=$2
+  local checked="$state_dir/$name.checked" pid="" age="" uptime="" try
+  [ -n "${AUTOSTART_GUEST_UPTIME:-}" ] && [ -n "${AUTOSTART_GUEST_SHUTDOWN:-}" ] || return 1
+  for ((try = 1; try <= tries; try++)); do
+    [ "$try" -gt 1 ] && /bin/sleep "$retry_delay"
+    # 나이를 먼저 잰다. 게스트에 묻는 데 걸린 시간은 아래 여유(10초)로 덮는다.
+    read -r pid age <<<"$(qemu_process "$vm")"
+    [ -n "$pid" ] || continue
+    [ "$(/bin/cat "$checked" 2>/dev/null)" = "$pid $(boot_id)" ] && return 1
+    uptime=$(with_timeout "$command_timeout" /bin/bash -c "$AUTOSTART_GUEST_UPTIME" 2>/dev/null </dev/null)
+    uptime=${uptime%%[. ]*}
+    case "$uptime" in
+      "" | *[!0-9]*) uptime="" ;;
+      *) break ;;
+    esac
+  done
+  # 게스트가 아직 대답하지 않는다. 모르는 채로 끄지 않고 다음 확인 때 다시 본다.
+  [ -n "$uptime" ] || return 1
+  # 물어보는 데 오래 걸렸을 수 있으니 나이를 다시 잰다.
+  read -r pid age <<<"$(qemu_process "$vm")"
+  [ -n "$pid" ] || return 1
+  if [ "$uptime" -gt $((age + 10)) ]; then
+    log "$vm was resumed from a saved state (up ${uptime}s, process ${age}s old)"
+    return 0
+  fi
+  printf '%s %s' "$pid" "$(boot_id)" >"$checked"
+  return 1
+}
+
+# 재부팅하면 PID 가 겹칠 수 있어 부팅 시각을 함께 적는다.
+boot_id() {
+  /usr/sbin/sysctl -n kern.bootsessionuuid 2>/dev/null
+}
+
+# 게스트에 정상 종료를 시키고 꺼질 때까지 기다린다. 안 꺼져도 강제로 끄지 않는다.
+shut_down_guest() {
+  local vm=$1 waited=0
+  log "shutting $vm down to boot it afresh"
+  # 끄는 도중 연결이 끊겨 실패로 끝날 수 있다. 결과는 VM 의 상태로 본다.
+  with_timeout "$command_timeout" /bin/bash -c "$AUTOSTART_GUEST_SHUTDOWN" >/dev/null 2>&1 </dev/null
+  until [ "$(with_timeout "$command_timeout" "$utmctl" status "$vm" 2>/dev/null)" = stopped ]; do
+    if [ "$waited" -ge "$stop_timeout" ]; then
+      log "$vm did not shut down within ${stop_timeout}s; leaving it running"
+      return 1
+    fi
+    /bin/sleep 3
+    waited=$((waited + 3))
+  done
+}
+
 # UTM 4.5.1 부터 utm://start 같은 URL 동작이 없어졌다(웹 페이지가 VM 을 몰래 켤 수
 # 있어서). 남은 길은 AppleScript 와 그것을 감싼 utmctl 뿐이다. 둘 다 Apple Event 라
 # 처음 한 번 "자동화" 권한을 허락해야 한다. 허락 전에는 status 가 시간 초과로 끝나고
 # 아래 로그가 그 사실을 알려 준다.
 start_utm_vm() {
   local vm=${1:?vm name required}
-  local attempt status
+  local attempt status tries=1 cold_started=""
 
   wait_for_network
   for ((attempt = 1; attempt <= attempts; attempt++)); do
@@ -146,13 +223,21 @@ start_utm_vm() {
       started | resuming)
         [ "$attempt" -gt 1 ] && log "$vm is $status"
         connect_usb_devices "$vm"
-        return 0
+        # 방금 켰으면 게스트가 대답할 때까지 기다려 본다. 한 번 새로 켰으면 또 끄지 않는다.
+        if [ -n "$cold_started" ] || ! needs_cold_start "$vm" "$tries"; then
+          return 0
+        fi
+        shut_down_guest "$vm" || return 1
+        cold_started=yes
+        attempt=0
+        continue
         ;;
       starting)
         # 아직 QEMU 가 다 뜨지 않아 USB 를 붙일 수 없다. 다음 시도에서 started 를 본다.
         log "$vm is starting; waiting (attempt $attempt/$attempts)"
         ;;
       stopped | paused)
+        tries=$attempts
         # paused 에서 start 는 이어서 돌리기(resume)다. --hide 는 UTM 창을 숨긴다.
         log "starting $vm, which is $status (attempt $attempt/$attempts)"
         with_timeout "$command_timeout" "$utmctl" start --hide "$vm" ||

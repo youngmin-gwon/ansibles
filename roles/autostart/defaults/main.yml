@@ -37,6 +37,10 @@
 #   usb       (선택) VM 이 떠 있을 때마다 붙일 USB 장치. "VID:PID" 목록(utmctl usb list).
 #             UTM 은 VM 을 켤 때 붙여 두었던 장치를 다시 붙이지 않는다. interval 을 함께
 #             주면 동글을 뺐다 꽂아도 다음 확인 때 다시 붙는다.
+#   uptime_command, shutdown_command  (선택, 함께 준다) Mac 에서 실행할 명령(argv 목록).
+#             uptime_command 는 게스트가 켜져 있던 시간(초)을 찍고, shutdown_command 는 게스트를
+#             정상 종료한다. 주면 VM 이 저장된 상태에서 이어서 켜졌을 때 껐다가 새로 켠다
+#             (이유는 files/autostart.sh 의 needs_cold_start). 새로 켜진 VM 은 건드리지 않는다.
 #
 # kind: command
 #   command   실행할 명령과 인자 목록. PATH(autostart_command_path)에서 찾는다.

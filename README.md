@@ -315,7 +315,9 @@ screen /dev/ttysNNN    # 나가기: Ctrl-A 후 K
 ## 재부팅 뒤 자동 시작 (autostart)
 
 홈랩 플레이의 `autostart` 역할은 로그인할 때 UTM 의 Home Assistant VM 과
-BlueBubbles 를 켭니다. 이미 켜져 있으면 아무것도 하지 않습니다. 이 기계는
+BlueBubbles 를 켭니다. 이미 켜져 있으면 아무것도 하지 않습니다. Mac 을 재부팅하면
+UTM 이 VM 을 저장된 상태에서 이어서 켜 Zigbee 동글이 끊기므로, 그때는 HA 를 정상
+종료하고 새로 켭니다(1~2분 더 걸립니다). 이 기계는
 자동 로그인 + 정전 후 자동 재시작(`pmset autorestart 1`)이 켜져 있어야 하며,
 역할이 이를 확인만 하고 꺼져 있으면 실패합니다(바꾸지는 않습니다).
 

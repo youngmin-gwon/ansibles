@@ -34,6 +34,12 @@ argument_specs:
             type: list
             elements: str
             default: []
+          uptime_command:
+            type: list
+            elements: str
+          shutdown_command:
+            type: list
+            elements: str
           command:
             type: list
             elements: str
