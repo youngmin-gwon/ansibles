@@ -3,6 +3,9 @@
 # 저장소가 아니라 비공개 저장소에 두고, 여기에는 올리는 방법만 있다.
 #
 #   ~/homeassistant-config/packages/*.yaml ──SSH──▶ HA 의 /config/ansibles/*.yaml
+#   ~/homeassistant-config/custom_components/<통합>/ ──▶ HA 의 /config/custom_components/<통합>/
+#
+# 직접 만든 통합은 HA 를 재시작해야 반영된다. 역할은 재시작하지 않고 알리기만 한다.
 #
 # HA 화면에서 만든 자동화(automations.yaml)와 기기·연동은 건드리지 않는다.
 homeassistant_config_repository: git@github.com:youngmin-gwon/homeassistant-config.git

@@ -73,23 +73,39 @@
   become: false
   tags: always
 
+- name: Find the custom components
+  ansible.builtin.find:
+    paths: "{{ homeassistant_config_path }}/custom_components"
+    recurse: true
+    # macOS 와 파이썬이 만드는 것은 올리지 않는다.
+    excludes: [".*", "*.pyc"]
+  register: homeassistant_config_component_files
+  become: false
+  tags: always
+
 # 폴더가 비어 보이면 HA 에 있는 것을 모두 지우게 된다. 잘못 받은 것으로 보고 멈춘다.
-- name: Check the packages before touching Home Assistant
+- name: Check the files before touching Home Assistant
   ansible.builtin.assert:
     that:
       - homeassistant_config_files.files | length > 0
       - >-
         homeassistant_config_files.files | map(attribute='path') | map('basename')
         | reject('match', '^[a-z0-9_]+[.]yaml$') | list | length == 0
+      # 내용을 글자로 넘기므로 그림 같은 파일은 올릴 수 없다.
+      - >-
+        homeassistant_config_component_files.files | map(attribute='path')
+        | map('relpath', homeassistant_config_path ~ '/custom_components')
+        | reject('match', '^[a-z0-9_]+/[A-Za-z0-9_./-]+[.](py|json|yaml|md|txt|svg|js|css|html)$')
+        | list | length == 0
     fail_msg: >-
-      {{ homeassistant_config_path }}/packages 에 yaml 이 없거나, 이름에 영어 소문자·숫자·밑줄이 아닌
-      글자가 있습니다.
+      {{ homeassistant_config_path }} 의 packages 에 yaml 이 없거나, 이름에 영어 소문자·숫자·밑줄이 아닌
+      글자가 있거나, custom_components 에 올릴 수 없는 파일이 있습니다.
     quiet: true
   when: homeassistant_config_checkout.stat.exists or not ansible_check_mode
   tags: always
 
 # 무엇이 다른지 읽기만 한다(files/apply.py). 파일 내용은 명령줄이 아니라 표준 입력으로 넘긴다.
-- name: Compare the packages with Home Assistant
+- name: Compare the files with Home Assistant
   ansible.builtin.command:
     argv: "{{ homeassistant_config_ssh + [homeassistant_config_remote ~ ' plan'] }}"
     stdin: "{{ homeassistant_config_content | to_json }}"
@@ -97,9 +113,16 @@
     homeassistant_config_remote: >-
       sudo -n python3 -I -c {{ lookup('ansible.builtin.file', 'apply.py') | quote }}
     homeassistant_config_paths: "{{ homeassistant_config_files.files | map(attribute='path') | sort }}"
-    homeassistant_config_content: >-
-      {{ dict(homeassistant_config_paths | map('basename')
-              | zip(query('ansible.builtin.file', *homeassistant_config_paths, rstrip=False))) }}
+    homeassistant_config_component_paths: >-
+      {{ homeassistant_config_component_files.files | map(attribute='path') | sort }}
+    homeassistant_config_content:
+      packages: >-
+        {{ dict(homeassistant_config_paths | map('basename')
+                | zip(query('ansible.builtin.file', *homeassistant_config_paths, rstrip=False))) }}
+      components: >-
+        {{ dict(homeassistant_config_component_paths
+                | map('relpath', homeassistant_config_path ~ '/custom_components')
+                | zip(query('ansible.builtin.file', *homeassistant_config_component_paths, rstrip=False))) }}
   register: homeassistant_config_plan
   when: homeassistant_config_files.files | length > 0
   changed_when: false
@@ -140,7 +163,7 @@
   tags: always
 
 # HA 가 설정을 검사해 틀리면 스스로 되돌리고 실패한다. 재시작하지 않고 다시 불러온다.
-- name: Apply the packages to Home Assistant
+- name: Apply the files to Home Assistant
   ansible.builtin.command:
     argv: "{{ homeassistant_config_ssh + [homeassistant_config_remote ~ ' apply'] }}"
     stdin: "{{ homeassistant_config_content | to_json }}"
@@ -152,7 +175,7 @@
   become: false
   tags: always
 
-- name: Stop when Home Assistant rejected the packages
+- name: Stop when Home Assistant rejected the files
   ansible.builtin.fail:
     msg: "{{ homeassistant_config_applied.stderr_lines }}"
   when: homeassistant_config_applied.rc | default(0) != 0
@@ -172,7 +195,7 @@
 - name: Say that Home Assistant needs a restart
   ansible.builtin.debug:
     msg: >-
-      HA 를 한 번 재시작해야 켜지는 기능이 있습니다: {{ homeassistant_config_restart | join(', ') }}.
+      HA 를 한 번 재시작해야 켜지거나 바뀌는 기능이 있습니다: {{ homeassistant_config_restart | join(', ') }}.
       개발자 도구 > YAML 에서 재시작하세요.
   vars:
     homeassistant_config_restart: >-
