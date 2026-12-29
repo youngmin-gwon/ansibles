@@ -21,7 +21,7 @@ jobs:
         run: pipx install uv
 
       - name: Install the pinned collections
-        run: uv run ansible-galaxy collection install -r requirements.yml
+        run: tests/install_collections.sh
 
       - name: Run ansible-lint
         run: uv run ansible-lint
@@ -42,7 +42,7 @@ jobs:
         run: pipx install uv
 
       - name: Install the pinned collections
-        run: uv run ansible-galaxy collection install -r requirements.yml
+        run: tests/install_collections.sh
 
       - name: Check the playbook syntax
         run: uv run ansible-playbook site.yml --syntax-check
