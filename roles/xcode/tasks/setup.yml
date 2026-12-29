@@ -93,20 +93,18 @@
 
 # 런타임은 26.2.1 처럼 SDK(26.2)보다 자세할 수 있어 앞의 두 자리만 맞춘다.
 - name: Download the platforms that have no matching simulator runtime
-  ansible.builtin.command:
-    argv: [xcodebuild, -downloadPlatform, "{{ item.item.name }}"]
+  ansible.builtin.include_tasks: platform.yml
   loop: "{{ xcode_sdks.results }}"
   loop_control:
-    label: "{{ item.item.name }} {{ item.stdout | default('') }}"
+    loop_var: xcode_sdk
+    label: "{{ xcode_sdk.item.name }} {{ xcode_sdk.stdout | default('') }}"
   when:
     - xcode_runtimes.rc == 0
-    - item.rc == 0
+    - xcode_sdk.rc == 0
     - >-
       (xcode_runtimes.stdout | from_json).runtimes
       | selectattr('isAvailable') | map(attribute='name')
-      | select('match', '^' ~ (item.item.name | regex_escape) ~ ' '
-               ~ ((item.stdout | trim).split('.')[:2] | join('.') | regex_escape) ~ '([.]|$)')
+      | select('match', '^' ~ (xcode_sdk.item.name | regex_escape) ~ ' '
+               ~ ((xcode_sdk.stdout | trim).split('.')[:2] | join('.') | regex_escape) ~ '([.]|$)')
       | list | length == 0
-  changed_when: true
-  become: false
   tags: privileged
