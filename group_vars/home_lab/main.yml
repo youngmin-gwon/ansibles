@@ -69,6 +69,12 @@ homeassistant_tailnet_port: 18123
 
 # BlueBubbles 앱 설정의 포트(앱 기본값). 플레이북이 바꾸지는 않는다.
 bluebubbles_port: 1234
+# 폰이 BlueBubbles 에 붙는 tailnet 포트와 주소. bluebubbles 역할이 앱 설정에 넣는다.
+# tailnet 이름을 모르면(Tailscale 미연결) 비워 두어 앱 설정을 건드리지 않는다.
+bluebubbles_tailnet_port: 11234
+bluebubbles_server_url: >-
+  {{ 'https://' ~ tailscale_self_dns_name ~ ':' ~ bluebubbles_tailnet_port
+     if tailscale_self_dns_name | default('') else '' }}
 
 # tailnet 에 내보내는 서비스. tailnet 안에서만 보이고 인증서도 tailscale 이 받아 온다
 # (Funnel 은 쓰지 않는다). 새 서비스는 항목 하나를 더하면 된다.
@@ -80,6 +86,9 @@ tailscale_serve:
   - name: homeassistant
     port: "{{ homeassistant_tailnet_port }}"
     proxy: "http://{{ homeassistant_host }}:{{ homeassistant_port }}"
+  - name: bluebubbles
+    port: "{{ bluebubbles_tailnet_port }}"
+    proxy: "http://localhost:{{ bluebubbles_port }}"
 
 # 재부팅 뒤 사람 손 없이 켜져야 하는 것들. 키 설명은 roles/autostart/defaults/main.yml.
 autostart_items:

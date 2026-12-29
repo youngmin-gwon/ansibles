@@ -1,0 +1,10 @@
+---
+# BlueBubbles 서버 앱의 접속 주소를 tailnet 주소로 맞춘다. 앱 기본 방식(Cloudflare 터널)은
+# 서버를 인터넷에 공개하므로 쓰지 않는다. 암호 등 다른 설정은 읽지도 바꾸지도 않는다.
+
+# 폰이 붙을 주소. 비어 있으면 아무것도 하지 않는다. tailnet 이름을 알아야 하므로
+# 그룹 변수가 정한다(group_vars/home_lab/main.yml).
+bluebubbles_server_url: ""
+
+# 앱이 설정을 두는 sqlite 파일. 앱을 처음 띄워 초기 설정을 해야 생긴다.
+bluebubbles_config_db: "{{ ansible_facts['user_dir'] }}/Library/Application Support/bluebubbles-server/config.db"

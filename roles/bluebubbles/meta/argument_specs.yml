@@ -1,0 +1,9 @@
+---
+argument_specs:
+  main:
+    short_description: Point the BlueBubbles server at its tailnet address
+    options:
+      bluebubbles_server_url:
+        type: str
+      bluebubbles_config_db:
+        type: str

@@ -1,0 +1,93 @@
+---
+- name: Look for the BlueBubbles settings
+  ansible.builtin.stat:
+    path: "{{ bluebubbles_config_db }}"
+  register: bluebubbles_db
+
+- name: Say that BlueBubbles has not been set up yet
+  ansible.builtin.debug:
+    msg: >-
+      BlueBubbles has no settings yet. Open the app, finish its setup, then run
+      the playbook again.
+  when: not bluebubbles_db.stat.exists
+
+- name: Configure the BlueBubbles server address
+  when:
+    - bluebubbles_db.stat.exists
+    - bluebubbles_server_url | length > 0
+  block:
+    # 암호가 같은 표에 있으므로 필요한 두 줄만 고른다.
+    - name: Read the current BlueBubbles connection settings
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/sqlite3
+          - -readonly
+          - "{{ bluebubbles_config_db }}"
+          - >-
+            select name || '=' || value from config
+            where name in ('proxy_service', 'server_address') order by name
+      register: bluebubbles_current
+      changed_when: false
+      check_mode: false
+
+    - name: Work out whether the BlueBubbles settings differ
+      ansible.builtin.set_fact:
+        bluebubbles_differs: >-
+          {{ bluebubbles_current.stdout_lines != [
+               'proxy_service=dynamic-dns',
+               'server_address=' ~ bluebubbles_server_url] }}
+
+    - name: Show the BlueBubbles settings that would change
+      ansible.builtin.debug:
+        msg: "{{ bluebubbles_current.stdout_lines }} -> dynamic-dns, {{ bluebubbles_server_url }}"
+      changed_when: true
+      when:
+        - ansible_check_mode
+        - bluebubbles_differs | bool
+
+    - name: Change the BlueBubbles settings
+      when:
+        - not ansible_check_mode
+        - bluebubbles_differs | bool
+      block:
+        # 앱은 설정을 메모리에 들고 있으므로 끈 뒤에 고친다. osascript 로 끄면 새 기기에서
+        # 자동화 허용 창이 떠 사람이 필요하므로 신호를 보낸다.
+        - name: Stop BlueBubbles
+          ansible.builtin.command: /usr/bin/pkill -x BlueBubbles
+          register: bluebubbles_stop
+          changed_when: bluebubbles_stop.rc == 0
+          failed_when: bluebubbles_stop.rc not in [0, 1]
+
+        - name: Wait for BlueBubbles to exit
+          ansible.builtin.command: /usr/bin/pgrep -x BlueBubbles
+          register: bluebubbles_running
+          until: bluebubbles_running.rc == 1
+          retries: 30
+          delay: 1
+          changed_when: false
+          failed_when: bluebubbles_running.rc != 1
+
+        # 암호가 든 파일이므로 사본도 본인만 읽게 두고, 하나만 남긴다.
+        - name: Keep a copy of the BlueBubbles settings
+          ansible.builtin.copy:
+            src: "{{ bluebubbles_config_db }}"
+            dest: "{{ bluebubbles_config_db }}.before-ansible"
+            remote_src: true
+            mode: "0600"
+
+        - name: Write the BlueBubbles connection settings
+          ansible.builtin.command:
+            argv:
+              - /usr/bin/sqlite3
+              - "{{ bluebubbles_config_db }}"
+              - >-
+                insert or replace into config (name, value) values
+                ('proxy_service', 'dynamic-dns'),
+                ('server_address', '{{ bluebubbles_server_url | replace("'", "''") }}')
+          changed_when: true
+
+      # 중간에 실패해도 서버는 다시 켜 둔다.
+      always:
+        - name: Start BlueBubbles
+          ansible.builtin.command: /usr/bin/open -g -a BlueBubbles
+          changed_when: true
