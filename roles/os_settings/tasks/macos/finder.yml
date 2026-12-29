@@ -1,4 +1,24 @@
 ---
+# 이 저장소의 옛 버전은 AppleShowAllFiles 를 string 으로 썼다. osx_defaults 는 저장된 타입이 다르면
+# 덮어쓰지 않고 실패하므로, string 으로 남은 값만 지우고 아래에서 bool 로 다시 쓴다.
+- name: Read the stored type of AppleShowAllFiles
+  ansible.builtin.command: /usr/bin/defaults read-type com.apple.finder AppleShowAllFiles
+  register: os_settings_show_all_files_type
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: false
+  tags: macos
+
+- name: Remove AppleShowAllFiles stored as a string
+  community.general.osx_defaults:
+    domain: com.apple.finder
+    key: AppleShowAllFiles
+    state: absent
+  when: "'string' in os_settings_show_all_files_type.stdout"
+  become: false
+  tags: macos
+
 - name: Set Finder settings
   community.general.osx_defaults:
     domain: com.apple.finder
