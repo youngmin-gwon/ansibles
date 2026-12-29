@@ -23,7 +23,7 @@
   ansible.builtin.debug:
     msg: >-
       healthchecks_ping_key 가 없어 외부 heartbeat 를 켜지 않았습니다. 이 기계가 죽어도 아무도
-      알려 주지 않습니다. 켜는 방법은 README 의 "외부 heartbeat" 를 보세요.
+      알려 주지 않습니다. 켜는 방법은 docs/homelab.md 의 "외부 heartbeat" 를 보세요.
   when:
     - heartbeat_enabled | bool
     - not heartbeat_key_given | bool

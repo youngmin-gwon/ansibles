@@ -29,7 +29,7 @@
     that: vaultwarden_backup_age_recipient is match('^age1[0-9a-z]+$')
     fail_msg: >-
       vaultwarden_backup_age_recipient 에 age 공개키(age1…)가 없습니다. 만드는 방법은
-      README 의 "Vaultwarden 백업 암호화 키" 를 보세요.
+      docs/homelab.md 의 "Vaultwarden 백업 암호화 키" 를 보세요.
     quiet: true
   tags: macos, vaultwarden_backup
 

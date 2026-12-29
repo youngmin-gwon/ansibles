@@ -17,7 +17,7 @@
 # icon_cache·tmp 는 다시 만들어지는 것이라 뺀다.
 #
 # 복원: 개인키로 풀고(age -d -i 키파일), 컨테이너를 멈추고, 데이터 디렉터리에 압축을
-# 풀고(db.sqlite3-wal·-shm 은 지운다), 다시 켠다. 순서는 README "Vaultwarden 복원".
+# 풀고(db.sqlite3-wal·-shm 은 지운다), 다시 켠다. 순서는 docs/homelab.md "Vaultwarden 복원".
 #
 # age 말고는 macOS 기본 /bin/bash(3.2)와 /usr/bin 도구만 쓴다.
 set -u
