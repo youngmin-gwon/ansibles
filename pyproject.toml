@@ -7,6 +7,8 @@
 [project]
 name = "ansibles"
 version = "0"
+# .python-version 은 패치 버전까지 고정한다. "3.15" 로 두면 전에 받아 둔 시험판(3.15.0b4 등)을
+# 그대로 쓰는데, 그 Python 은 bcrypt 의 확장 파일을 읽지 못해 SSH 키 생성이 실패한다.
 requires-python = ">=3.15,<3.16"
 dependencies = [
   "ansible-core==2.22.1",
