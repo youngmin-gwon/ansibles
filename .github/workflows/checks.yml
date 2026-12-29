@@ -21,7 +21,7 @@ jobs:
         run: pipx install uv
 
       - name: Install the pinned collections
-        run: tests/install_collections.sh
+        run: scripts/install_collections.sh
 
       - name: Run ansible-lint
         run: uv run ansible-lint
@@ -42,7 +42,7 @@ jobs:
         run: pipx install uv
 
       - name: Install the pinned collections
-        run: tests/install_collections.sh
+        run: scripts/install_collections.sh
 
       - name: Check the playbook syntax
         run: uv run ansible-playbook site.yml --syntax-check
@@ -55,7 +55,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
 
       - name: Run shellcheck
-        run: shellcheck bootstrap roles/*/files/*.sh tests/*.sh
+        run: shellcheck bootstrap scripts/*.sh roles/*/files/*.sh tests/*.sh
 
       # notify·heartbeat 는 템플릿이라 값을 채운 뒤에야 검사할 수 있다.
       - name: Install uv

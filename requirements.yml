@@ -6,7 +6,7 @@ collections:
     version: "5.4.2"
   - name: community.crypto
     version: "3.7.0"
-  # community.docker 의 의존성. 적어 두어야 CI 의 GitHub 우회 설치(tests/install_collections.sh)가
+  # community.docker 의 의존성. 적어 두어야 CI 의 GitHub 우회 설치(scripts/install_collections.sh)가
   # 이것만 다시 Galaxy 에서 찾지 않는다.
   - name: community.library_inventory_filtering_v1
     version: "1.1.5"

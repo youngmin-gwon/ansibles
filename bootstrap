@@ -102,7 +102,7 @@ if [[ "$inventory_graph"$'\n' != *"--$machine"$'\n'* ]]; then
   inventory_arguments+=(--inventory "$LOCAL_INVENTORY")
 fi
 
-"$uv" run --quiet ansible-galaxy collection install --requirements-file requirements.yml >/dev/null
+UV="$uv" scripts/install_collections.sh >/dev/null
 
 if [[ $# -eq 0 ]]; then
   set -- --ask-become-pass
